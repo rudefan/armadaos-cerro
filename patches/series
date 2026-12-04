@@ -1,9 +1,19 @@
 0800-drm-panel-raydium-rm692h0.patch
-0801-drm-msm-dpu-cmd-teardown.patch
-0802-drm-msm-dp-display.patch
 0803-pci-qcom-wcn7850-enumeration.patch
 0804-soc-qcom-pmic-glink-pdr.patch
-0805-power-supply-qcom-battmgr.patch
-0806-input-aw86927-custom-waveform.patch
 0807-net-ipa-cerro-lte.patch
-0808-media-camss-cphy.patch
+# --- stage 2: split but needs re-basing onto the armadaos 7.2.6 tree ---
+# CI run 47345408965 (340 armadaos patches already applied):
+#   0801 DPU cmd teardown - all 6 hunks "reversed or previously applied",
+#        armadaos already carries an equivalent fix, no longer needed
+#   0802 dp_display.c - 2/3 hunks failed (696/709); DP output is out of M0/M1 scope
+#   0805 qcom_battmgr.c - hunk 6 failed; armadaos 0901-0904 already fix
+#        charge unit / current-limit, which covers cerro's three requests
+#   0806 aw86927.c - 5/11 hunks failed (armadaos 0208a-0208g touch the same driver)
+#   0808 camss csiphy - 1/10 hunks failed (1514); camera is out of M0/M1 scope
+# Goal: light up panel + touch + WiFi first, then rebase these one by one.
+#0801-drm-msm-dpu-cmd-teardown.patch
+#0802-drm-msm-dp-display.patch
+#0805-power-supply-qcom-battmgr.patch
+#0806-input-aw86927-custom-waveform.patch
+#0808-media-camss-cphy.patch
