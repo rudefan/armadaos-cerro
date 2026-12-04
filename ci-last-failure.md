@@ -1,10 +1,10 @@
-## build-kernel failure (run 13)
+## build-kernel failure (run 15)
 
 ```text
-204:  ✓ 0529-ASoC-qdsp6-q6apm-fail-the-graph-open-when-the-DSP-rejects-it.patch
-365:Hunk #1 FAILED at 2583.
-366:1 out of 1 hunk FAILED
-407:ERROR: some patches failed. Look for *.rej files in /home/runner/work/_temp/kbuild/linux-7.2.6 and either:
+203:  ✓ 0529-ASoC-qdsp6-q6apm-fail-the-graph-open-when-the-DSP-rejects-it.patch
+364:Hunk #1 FAILED at 2583.
+365:1 out of 1 hunk FAILED
+406:ERROR: some patches failed. Look for *.rej files in /home/runner/work/_temp/kbuild/linux-7.2.6 and either:
 ```
 
 ### log tail
@@ -109,4 +109,68 @@ ERROR: some patches failed. Look for *.rej files in /home/runner/work/_temp/kbui
   - refresh the patch against 7.2.6
   - drop it from patches/series (comment out)
   - try an older KERNEL_VERSION that matches the patch base
+```
+
+### dsi_host.c around set_display_mode (armadaos tree + patches)
+```text
+3288:int msm_dsi_host_power_off(struct mipi_dsi_host *host)
+3376:int msm_dsi_host_set_display_mode(struct mipi_dsi_host *host,
+ * @host: DSI host
+ * @mode: the new mode; same as the current one except for vtotal and the
+ *        vsync position (see dpu_crtc_vfp_only())
+ *
+ * Rewrites V_TOTAL in DSI_TOTAL; ACTIVE_V and the vsync position are counted
+ * from the end of the frame (va_start = vtotal - vsync_start) and do not
+ * change. The stored mode is updated too, so the next power-on programs it.
+ */
+void msm_dsi_host_update_vtotal(struct mipi_dsi_host *host,
+				const struct drm_display_mode *mode)
+{
+	struct msm_dsi_host *msm_host = to_msm_dsi_host(host);
+	u32 total;
+
+	if (msm_host->mode) {
+		msm_host->mode->vsync_start = mode->vsync_start;
+		msm_host->mode->vsync_end = mode->vsync_end;
+		msm_host->mode->vtotal = mode->vtotal;
+		msm_host->mode->clock = mode->clock;
+	}
+	if (!msm_host->power_on)
+		return;
+	total = dsi_read(msm_host, REG_DSI_TOTAL);
+	total &= ~DSI_TOTAL_V_TOTAL__MASK;
+	dsi_write(msm_host, REG_DSI_TOTAL, total | DSI_TOTAL_V_TOTAL(mode->vtotal - 1));
+}
+
+/*
+ * Idle refresh.
+ * Rewrite V_TOTAL only; unlike msm_dsi_host_update_vtotal() the stored mode is
+ * left alone, so the next power-on programs the committed mode, never the
+ * stretched one.
+ */
+void msm_dsi_host_idle_refresh_live_vtotal(struct mipi_dsi_host *host, u32 vtotal)
+{
+	struct msm_dsi_host *msm_host = to_msm_dsi_host(host);
+	u32 total;
+
+	if (!msm_host->power_on)
+		return;
+	total = dsi_read(msm_host, REG_DSI_TOTAL);
+	total &= ~DSI_TOTAL_V_TOTAL__MASK;
+	dsi_write(msm_host, REG_DSI_TOTAL, total | DSI_TOTAL_V_TOTAL(vtotal - 1));
+}
+
+int msm_dsi_host_set_display_mode(struct mipi_dsi_host *host,
+				  const struct drm_display_mode *mode)
+{
+	struct msm_dsi_host *msm_host = to_msm_dsi_host(host);
+
+	if (of_machine_is_compatible("lenovo,elden"))
+		WRITE_ONCE(msm_host->link_configured, false);
+
+	if (msm_host->mode) {
+		drm_mode_destroy(msm_host->dev, msm_host->mode);
+		msm_host->mode = NULL;
+	}
+
 ```
