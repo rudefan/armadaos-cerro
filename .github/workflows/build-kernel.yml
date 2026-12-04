@@ -50,10 +50,9 @@ jobs:
       - name: Fetch armadaos-freedom
         run: |
           set -euo pipefail
-          git clone --depth 1 \
-            https://github.com/ArmadaOS-Freedom/armadaos-freedom \
-            "$RUNNER_TEMP/armadaos"
+          git clone https://github.com/ArmadaOS-Freedom/armadaos-freedom "$RUNNER_TEMP/armadaos"
           cd "$RUNNER_TEMP/armadaos"
+          git checkout -q 06d4485ca6470c15eedc0becd9bb14fb3a7e7062
           git rev-parse --short HEAD | sed 's/^/armadaos HEAD /'
 
       - name: Apply the cerro delta
