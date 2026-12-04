@@ -11,8 +11,8 @@
 diff --git a/drivers/gpu/drm/msm/dsi/dsi_host.c b/drivers/gpu/drm/msm/dsi/dsi_host.c
 --- a/drivers/gpu/drm/msm/dsi/dsi_host.c
 +++ b/drivers/gpu/drm/msm/dsi/dsi_host.c
-@@ -2583,6 +2583,12 @@ int msm_dsi_host_set_display_mode(struct mipi_dsi_host *host,
- 	return 0;
+@@ -3373,6 +3373,12 @@ int msm_dsi_host_set_display_mode(struct mipi_dsi_host *host,
+ 	dsi_write(msm_host, REG_DSI_TOTAL, total | DSI_TOTAL_V_TOTAL(vtotal - 1));
  }
  
 +const struct drm_display_mode *
