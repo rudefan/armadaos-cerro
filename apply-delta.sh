@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Install the Nubia Z60 Ultra (cerro) delta into an armadaos-freedom checkout.
+#
+#   ./apply-delta.sh /path/to/armadaos-freedom
+#
+# Idempotent: re-running only adds what is missing. Used by bringup.sh and by
+# .github/workflows/build-kernel.yml, so CI and a local tree get the same edits.
+set -euo pipefail
+
+TREE=${1:?usage: $0 <armadaos checkout>}
+HERE=$(cd "$(dirname "$0")" && pwd)
+cd "$TREE"
+[ -f Justfile ] && [ -d packages/kernel ] || { echo "not an armadaos checkout: $TREE" >&2; exit 2; }
+
+install -Dm644 "$HERE/nubia-cerro.conf" system_files/usr/lib/armada/devices/nubia-cerro.conf
+echo "   + system_files/usr/lib/armada/devices/nubia-cerro.conf"
+
+install -Dm644 "$HERE/sm8650-nubia-cerro.dts" packages/kernel/dts/sm8650-nubia-cerro.dts
+echo "   + packages/kernel/dts/sm8650-nubia-cerro.dts"
+
+if [ -f system_files/usr/lib/armada/supported-dtbs ] &&
+	! grep -qx 'sm8650-nubia-cerro' system_files/usr/lib/armada/supported-dtbs; then
+	printf 'sm8650-nubia-cerro\n' >>system_files/usr/lib/armada/supported-dtbs
+	echo "   + supported-dtbs entry"
+fi
+
+if ! grep -q 'nubia-cerro' system_files/usr/libexec/armada/device-env; then
+	if git apply --check "$HERE/0001-device-env-add-nubia-cerro.patch" 2>/dev/null; then
+		git apply "$HERE/0001-device-env-add-nubia-cerro.patch"
+		echo "   + device-env profile dispatch (git apply)"
+	elif patch -p1 --batch --forward -F0 --silent <"$HERE/0001-device-env-add-nubia-cerro.patch" 2>/dev/null; then
+		echo "   + device-env profile dispatch (patch -p1)"
+	else
+		echo "   ! device-env patch does not apply - rebase 0001 by hand" >&2
+	fi
+else
+	echo "   = device-env already patched"
+fi
+
+for p in "$HERE"/patches/*.patch; do
+	install -m644 "$p" "packages/kernel/patches/$(basename "$p")"
+done
+echo "   + $(ls "$HERE"/patches/*.patch | wc -l) kernel patches"
+
+series=packages/kernel/patches/series
+if ! grep -q '0800-drm-panel-raydium-rm692h0' "$series"; then
+	{
+		printf '\n# Nubia Z60 Ultra (cerro, SM8650)\n'
+		grep -v '^#' "$HERE/patches/series"
+	} >>"$series"
+	echo "   + series tail"
+fi
+
+overrides=packages/kernel/config/armada-kernel.config.overrides
+if ! grep -q 'DRM_PANEL_RAYDIUM_RM692H0' "$overrides"; then
+	cat >>"$overrides" <<'EOF'
+
+# Nubia Z60 Ultra (cerro, SM8650)
+CONFIG_DRM_PANEL_RAYDIUM_RM692H0=y
+CONFIG_ATH12K=m
+CONFIG_INPUT_AW86927=m
+EOF
+	echo "   + kernel config overrides"
+fi
+
+echo "   done: $TREE"

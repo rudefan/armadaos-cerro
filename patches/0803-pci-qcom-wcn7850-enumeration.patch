@@ -1,0 +1,451 @@
+# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
+# 0803-pci-qcom-wcn7850-enumeration
+# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
+# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
+# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
+diff --git a/drivers/pci/controller/dwc/pcie-qcom.c b/drivers/pci/controller/dwc/pcie-qcom.c
+index d8eb52857..55cd914a1 100644
+--- a/drivers/pci/controller/dwc/pcie-qcom.c
++++ b/drivers/pci/controller/dwc/pcie-qcom.c
+@@ -116,6 +116,12 @@
+ #define PHY_REFCLK_SSP_EN			BIT(16)
+ #define PHY_REFCLK_USE_PAD			BIT(12)
+ 
++/* s5eo: pineapple/cerro PARF CESTA CLKREQ mux. Keep SEL with the CRM D0 vote. */
++#define PARF_CESTA_CLKREQ_CFG			0x2c48
++#define PARF_CESTA_CLKREQ_SEL			BIT(0)
++#define PARF_CESTA_L1SUB_TIMEOUT_EXT_INT_EN	BIT(3)
++
++
+ /* PARF_CONFIG_BITS register fields */
+ #define PHY_RX0_EQ(x)				FIELD_PREP(GENMASK(26, 24), x)
+ 
+@@ -665,10 +671,377 @@ static int qcom_pcie_post_init_1_0_0(struct qcom_pcie *pcie)
+ 	return 0;
+ }
+ 
++/*
++ * Cerro s5ej/s5ek: AOSP module_param
++ *   pci-msm-drv.pcie_sm_regs=0x1D07000,0x1040,0x1048,0x3000,0x2
++ * = BASE, PWR_CTRL_OFF, PWR_MASK_OFF, INSTANCE_STRIDE, NUM_INSTANCES.
++ * Early override: PWR_CTRL/MASK=1 per instance (s5ej — still DNF).
++ * s5ek: also load qcom,pcie-sm-seq / branch-seq from cerro downstream DT
++ * (vb_00 pcie0) then clear overrides and set SM start bit — mirrors
++ * msm_pcie_cesta_load_sm_seq() before LTSSM_EN.
++ */
++#define CERRO_PCIE_SM_PHYS		0x1d07000UL
++#define CERRO_PCIE_SM_SIZE		0x7000
++#define CERRO_PCIE_SM_PWR_CTRL		0x1040
++#define CERRO_PCIE_SM_PWR_MASK		0x1048
++#define CERRO_PCIE_SM_INST_STRIDE	0x3000
++#define CERRO_PCIE_SM_NUM_INST		2
++#define CERRO_PCIE_SM_BRANCH_OFF		0x1000
++#define CERRO_PCIE_SM_START_OFF		0x1090
++
++/* AOSP pineapple crm@1d01000 — minimal MMIO path (no full crm.o) */
++#define CERRO_PCIE_CRM_PHYS		0x1d01000UL
++#define CERRO_PCIE_CRM_SIZE		0x3000
++#define CERRO_PCIE_CRMC_PHYS		0x1d05000UL
++#define CERRO_PCIE_CRMC_SIZE		0x2000
++#define CERRO_PCIE_PHY_PHYS		0x1c06000UL
++#define CERRO_PCIE_PHY_SIZE		0x2000
++#define CERRO_PCIE_PHY_STATUS_OFF	0x214
++#define CERRO_PCIE_PHY_STATUS_BIT	BIT(6)
++
++/* PERF_LVL_GEN4 after msm_pcie_cesta_map_save(Gen4): gen + L1SS = 5 */
++#define CERRO_CESTA_PERF_GEN4		5
++
++static const u32 cerro_pcie_sm_seq[] = {
++	0x1c018081, 0x70074002, 0x50028000, 0x28007003,
++	0x80804002, 0x70021c01, 0x18001802, 0x70005000,
++	0x10004000, 0x80814002, 0x18001c01, 0x1c018080,
++	0x100,
++};
++
++static const u32 cerro_pcie_sm_branch_seq[] = {
++	0x04, 0x1c, 0x24, 0x2c, 0x00, 0x00, 0x00,
++};
++
++static const u32 cerro_pcie_phy_seq[][3] = {
++	{ 0x0240, 0x0003, 0 },
++	{ 0x00c0, 0x0001, 0 },
++	{ 0x00cc, 0x0062, 0 },
++	{ 0x00d0, 0x0002, 0 },
++	{ 0x0060, 0x00f8, 0 },
++	{ 0x0064, 0x0001, 0 },
++	{ 0x0000, 0x0093, 0 },
++	{ 0x0004, 0x0001, 0 },
++	{ 0x00e0, 0x0090, 0 },
++	{ 0x00e4, 0x0082, 0 },
++	{ 0x00f4, 0x0007, 0 },
++	{ 0x0070, 0x0002, 0 },
++	{ 0x0010, 0x0002, 0 },
++	{ 0x0074, 0x0016, 0 },
++	{ 0x0014, 0x0016, 0 },
++	{ 0x0078, 0x0036, 0 },
++	{ 0x0018, 0x0036, 0 },
++	{ 0x0110, 0x0008, 0 },
++	{ 0x00bc, 0x000a, 0 },
++	{ 0x0120, 0x0042, 0 },
++	{ 0x0080, 0x0004, 0 },
++	{ 0x0084, 0x000d, 0 },
++	{ 0x0020, 0x000a, 0 },
++	{ 0x0024, 0x001a, 0 },
++	{ 0x0088, 0x0041, 0 },
++	{ 0x0028, 0x0034, 0 },
++	{ 0x0090, 0x00ab, 0 },
++	{ 0x0094, 0x00aa, 0 },
++	{ 0x0098, 0x0001, 0 },
++	{ 0x0030, 0x0055, 0 },
++	{ 0x0034, 0x0055, 0 },
++	{ 0x0038, 0x0001, 0 },
++	{ 0x0140, 0x0014, 0 },
++	{ 0x0164, 0x0034, 0 },
++	{ 0x003c, 0x0001, 0 },
++	{ 0x001c, 0x0004, 0 },
++	{ 0x0174, 0x0016, 0 },
++	{ 0x01bc, 0x000f, 0 },
++	{ 0x0170, 0x00a0, 0 },
++	{ 0x11a4, 0x0038, 0 },
++	{ 0x10dc, 0x0011, 0 },
++	{ 0x1160, 0x00bf, 0 },
++	{ 0x1164, 0x00bf, 0 },
++	{ 0x1168, 0x00b7, 0 },
++	{ 0x116c, 0x00ea, 0 },
++	{ 0x115c, 0x003f, 0 },
++	{ 0x1174, 0x005c, 0 },
++	{ 0x1178, 0x009c, 0 },
++	{ 0x117c, 0x001a, 0 },
++	{ 0x1180, 0x0089, 0 },
++	{ 0x1170, 0x00dc, 0 },
++	{ 0x1188, 0x0094, 0 },
++	{ 0x118c, 0x005b, 0 },
++	{ 0x1190, 0x001a, 0 },
++	{ 0x1194, 0x0089, 0 },
++	{ 0x10cc, 0x0000, 0 },
++	{ 0x1008, 0x0009, 0 },
++	{ 0x1014, 0x0005, 0 },
++	{ 0x104c, 0x0008, 0 },
++	{ 0x1050, 0x0008, 0 },
++	{ 0x10d8, 0x000f, 0 },
++	{ 0x1118, 0x001c, 0 },
++	{ 0x10f8, 0x0007, 0 },
++	{ 0x11f8, 0x0008, 0 },
++	{ 0x1600, 0x0000, 0 },
++	{ 0x0e84, 0x0015, 0 },
++	{ 0x0e90, 0x003f, 0 },
++	{ 0x0ee4, 0x0002, 0 },
++	{ 0x0e40, 0x0009, 0 },
++	{ 0x0e3c, 0x0015, 0 },
++	{ 0x19a4, 0x0038, 0 },
++	{ 0x18dc, 0x0011, 0 },
++	{ 0x1960, 0x00bf, 0 },
++	{ 0x1964, 0x00bf, 0 },
++	{ 0x1968, 0x00b7, 0 },
++	{ 0x196c, 0x00ea, 0 },
++	{ 0x195c, 0x003f, 0 },
++	{ 0x1974, 0x005c, 0 },
++	{ 0x1978, 0x009c, 0 },
++	{ 0x197c, 0x001a, 0 },
++	{ 0x1980, 0x0089, 0 },
++	{ 0x1970, 0x00dc, 0 },
++	{ 0x1988, 0x0094, 0 },
++	{ 0x198c, 0x005b, 0 },
++	{ 0x1990, 0x001a, 0 },
++	{ 0x1994, 0x0089, 0 },
++	{ 0x18cc, 0x0000, 0 },
++	{ 0x1808, 0x0009, 0 },
++	{ 0x1814, 0x0005, 0 },
++	{ 0x184c, 0x0008, 0 },
++	{ 0x1850, 0x0008, 0 },
++	{ 0x18d8, 0x000f, 0 },
++	{ 0x1918, 0x001c, 0 },
++	{ 0x18f8, 0x0007, 0 },
++	{ 0x19f8, 0x0008, 0 },
++	{ 0x1684, 0x0015, 0 },
++	{ 0x1690, 0x003f, 0 },
++	{ 0x16e4, 0x0002, 0 },
++	{ 0x1640, 0x0009, 0 },
++	{ 0x163c, 0x0015, 0 },
++	{ 0x02dc, 0x0005, 0 },
++	{ 0x0388, 0x0077, 0 },
++	{ 0x0398, 0x000b, 0 },
++	{ 0x06a4, 0x001e, 0 },
++	{ 0x06f4, 0x0027, 0 },
++	{ 0x03e0, 0x000f, 0 },
++	{ 0x060c, 0x001d, 0 },
++	{ 0x0614, 0x0007, 0 },
++	{ 0x0620, 0x00c1, 0 },
++	{ 0x0694, 0x0000, 0 },
++	{ 0x03d0, 0x008c, 0 },
++	{ 0x0368, 0x0017, 0 },
++	{ 0x0370, 0x002e, 0 },
++	{ 0x0200, 0x0000, 0 },
++	{ 0x0244, 0x0003, 0 },
++};
++
++static void cerro_pcie_enable_cesta_parf(struct qcom_pcie *pcie)
++{
++	u32 val, nval;
++
++	val = readl(pcie->parf + PARF_CESTA_CLKREQ_CFG);
++	nval = val | PARF_CESTA_CLKREQ_SEL | PARF_CESTA_L1SUB_TIMEOUT_EXT_INT_EN;
++	writel(nval, pcie->parf + PARF_CESTA_CLKREQ_CFG);
++	dev_info(pcie->pci->dev,
++		 "cerro: PARF_CESTA_CLKREQ_CFG 0x%x -> 0x%x (SEL+L1TO)\n",
++		 val, readl(pcie->parf + PARF_CESTA_CLKREQ_CFG));
++}
++
++/*
++ * Minimal CRM HW-DRV0 → CESTA D0 vote matching AOSP
++ * msm_pcie_enable_cesta() / msm_pcie_cesta_map_apply(D0_STATE).
++ * Offsets from AOSP drivers/soc/qcom/crm.c (qcom,pcie-crm).
++ */
++static int cerro_pcie_crm_d0(struct qcom_pcie *pcie)
++{
++	void __iomem *base, *crmc;
++	u32 crm_en, crm_cfg, num_ch, num_pwr, num_perf;
++	u32 chn_update, ch, drv_id = 0;
++	u32 pwr_off[2] = { 0x0, 0x40 }; /* PWR_ST0 / PWR_ST1 */
++	u32 res, j, offset, sts;
++	int retry, ret = 0;
++
++	base = ioremap(CERRO_PCIE_CRM_PHYS, CERRO_PCIE_CRM_SIZE);
++	if (!base) {
++		dev_err(pcie->pci->dev, "cerro: CRM ioremap failed\n");
++		return -ENOMEM;
++	}
++
++	crm_en = readl(base + 0xc);
++	if (!crm_en) {
++		dev_err(pcie->pci->dev, "cerro: CRM_ENABLE=0 — skip D0 vote\n");
++		iounmap(base);
++		return -ENODEV;
++	}
++
++	crm_cfg = readl(base + 0x4);
++	num_ch = (crm_cfg >> 4) & 0xf;
++	num_pwr = crm_cfg & 0xf;
++	num_perf = (crm_cfg >> 8) & 0xf;
++	dev_info(pcie->pci->dev,
++		 "cerro: CRM en=0x%x cfg=0x%x ch=%u pwr=%u perf_vcd=%u\n",
++		 crm_en, crm_cfg, num_ch, num_pwr, num_perf);
++
++	if (!num_ch || !num_perf) {
++		dev_err(pcie->pci->dev, "cerro: CRM cfg looks empty\n");
++		iounmap(base);
++		return -EINVAL;
++	}
++
++	/* Select free channel (CHN_UPDATE @ 0x1020 + drv*4) */
++	chn_update = readl(base + 0x1020 + drv_id * 4);
++	if (!chn_update)
++		ch = 0;
++	else if (chn_update & BIT(0))
++		ch = 1;
++	else if (chn_update & BIT(1))
++		ch = 0;
++	else {
++		dev_err(pcie->pci->dev, "cerro: CRM no free channel (upd=0x%x)\n",
++			chn_update);
++		iounmap(base);
++		return -EBUSY;
++	}
++
++	/*
++	 * PERF_OL VCD: DRV_BASE=0x200, DRV_DISTANCE=0x200,
++	 * DRV_RESOURCE_DISTANCE=0x4, PWR_ST_CHN_DISTANCE=0x4
++	 * Vote GEN4 for every PERF resource so sibling RCDs are not left D3.
++	 * Only POWER_STATE_0/1 are used by AOSP MAX_POWER_STATE.
++	 */
++	for (res = 0; res < num_perf; res++) {
++		for (j = 0; j < 2 && j < num_pwr; j++) {
++			offset = 0x200 + drv_id * 0x200;
++			offset += pwr_off[j];
++			offset += ch * num_perf * 4;
++			offset += res * 4;
++			writel(CERRO_CESTA_PERF_GEN4, base + offset);
++		}
++	}
++	wmb();
++
++	/* Channel switch */
++	writel(BIT(ch), base + 0x1020 + drv_id * 4);
++	retry = 100;
++	do {
++		sts = readl(base + 0x1000 + drv_id * 4);
++		if (ch == 0)
++			sts &= BIT(0);
++		else
++			sts &= BIT(1);
++		udelay(100);
++	} while (sts != BIT(ch) && --retry);
++
++	if (!retry) {
++		dev_err(pcie->pci->dev,
++			"cerro: CRM channel switch timeout ch=%u busy=0x%x\n",
++			ch, readl(base + 0x1000 + drv_id * 4));
++		ret = -EBUSY;
++	}
++
++	crmc = ioremap(CERRO_PCIE_CRMC_PHYS, CERRO_PCIE_CRMC_SIZE);
++	if (crmc) {
++		/* CURR_PERF_OL for resource 0 @ crmc + 0xc */
++		dev_info(pcie->pci->dev,
++			 "cerro: CRM D0 ch=%u curr_perf_ol[0]=0x%x aggr=0x%x\n",
++			 ch, readl(crmc + 0xc), readl(crmc + 0x4));
++		iounmap(crmc);
++	} else {
++		dev_info(pcie->pci->dev, "cerro: CRM D0 ch=%u (crmc map fail)\n",
++			 ch);
++	}
++
++	iounmap(base);
++	return ret;
++}
++
++static void cerro_pcie_apply_phy_seq(struct qcom_pcie *pcie)
++{
++	void __iomem *phy;
++	unsigned int i;
++	u32 sts;
++	int retry = 1000;
++
++	phy = ioremap(CERRO_PCIE_PHY_PHYS, CERRO_PCIE_PHY_SIZE);
++	if (!phy) {
++		dev_err(pcie->pci->dev, "cerro: PHY ioremap failed\n");
++		return;
++	}
++
++	for (i = 0; i < ARRAY_SIZE(cerro_pcie_phy_seq); i++) {
++		writel(cerro_pcie_phy_seq[i][1],
++		       phy + cerro_pcie_phy_seq[i][0]);
++		if (cerro_pcie_phy_seq[i][2])
++			usleep_range(cerro_pcie_phy_seq[i][2],
++				     cerro_pcie_phy_seq[i][2] + 1);
++	}
++	wmb();
++	usleep_range(1000, 1500);
++
++	do {
++		sts = readl(phy + CERRO_PCIE_PHY_STATUS_OFF);
++		if (sts & CERRO_PCIE_PHY_STATUS_BIT)
++			break;
++		usleep_range(1000, 1500);
++	} while (--retry);
++
++	dev_info(pcie->pci->dev,
++		 "cerro: phy-seq %zu applied status@0x214=0x%x %s\n",
++		 ARRAY_SIZE(cerro_pcie_phy_seq), sts,
++		 (sts & CERRO_PCIE_PHY_STATUS_BIT) ? "ready" : "NOT-ready");
++	iounmap(phy);
++}
++
++static void cerro_pcie_sm_init(struct qcom_pcie *pcie)
++{
++	void __iomem *sm;
++	int i;
++	u32 start;
++
++	sm = ioremap(CERRO_PCIE_SM_PHYS, CERRO_PCIE_SM_SIZE);
++	if (!sm) {
++		dev_err(pcie->pci->dev, "cerro: pcie_sm ioremap failed\n");
++		return;
++	}
++
++	/* Match AOSP module_init early PWR overrides */
++	for (i = 0; i < CERRO_PCIE_SM_NUM_INST; i++) {
++		u32 off = i * CERRO_PCIE_SM_INST_STRIDE;
++
++		writel(0x1, sm + CERRO_PCIE_SM_PWR_CTRL + off);
++		writel(0x1, sm + CERRO_PCIE_SM_PWR_MASK + off);
++	}
++	wmb();
++
++	/* msm_pcie_cesta_load_sm_seq: drop overrides, load microcode, start */
++	for (i = 0; i < CERRO_PCIE_SM_NUM_INST; i++) {
++		u32 off = i * CERRO_PCIE_SM_INST_STRIDE;
++
++		writel(0x0, sm + CERRO_PCIE_SM_PWR_CTRL + off);
++		writel(0x0, sm + CERRO_PCIE_SM_PWR_MASK + off);
++	}
++	for (i = 0; i < ARRAY_SIZE(cerro_pcie_sm_seq); i++)
++		writel(cerro_pcie_sm_seq[i], sm + 4 * i);
++	for (i = 0; i < ARRAY_SIZE(cerro_pcie_sm_branch_seq); i++)
++		writel(cerro_pcie_sm_branch_seq[i],
++		       sm + CERRO_PCIE_SM_BRANCH_OFF + 4 * i);
++	start = readl(sm + CERRO_PCIE_SM_START_OFF);
++	writel(start | BIT(0), sm + CERRO_PCIE_SM_START_OFF);
++	wmb();
++
++	dev_info(pcie->pci->dev,
++		 "cerro: pcie_sm seq loaded start=0x%x i0ctrl=0x%x i0mask=0x%x\n",
++		 readl(sm + CERRO_PCIE_SM_START_OFF),
++		 readl(sm + CERRO_PCIE_SM_PWR_CTRL),
++		 readl(sm + CERRO_PCIE_SM_PWR_MASK));
++	iounmap(sm);
++}
++
+ static void qcom_pcie_2_3_2_ltssm_enable(struct qcom_pcie *pcie)
+ {
+ 	u32 val;
+ 
++	/* s5eo: vote D0 again immediately before LTSSM */
++	cerro_pcie_crm_d0(pcie);
++	cerro_pcie_enable_cesta_parf(pcie);
++	cerro_pcie_sm_init(pcie);
++
+ 	/* enable link training */
+ 	val = readl(pcie->parf + PARF_LTSSM);
+ 	val |= LTSSM_EN;
+@@ -1073,6 +1446,19 @@ static int qcom_pcie_init_2_7_0(struct qcom_pcie *pcie)
+ static int qcom_pcie_post_init_2_7_0(struct qcom_pcie *pcie)
+ {
+ 	const struct qcom_pcie_cfg *pcie_cfg = pcie->cfg;
++	u32 val;
++
++	/* s5eo: the sequence that enumerated 17cb:1107 on 2026-08-16 */
++	val = readl(pcie->parf + PARF_PHY_REFCLK);
++	val &= ~PHY_REFCLK_SSP_EN;
++	val |= PHY_REFCLK_USE_PAD;
++	writel(val, pcie->parf + PARF_PHY_REFCLK);
++
++	cerro_pcie_sm_init(pcie);
++	writel(0x365e, pcie->parf + PARF_SYS_CTRL);
++	cerro_pcie_crm_d0(pcie);
++	cerro_pcie_enable_cesta_parf(pcie);
++	cerro_pcie_apply_phy_seq(pcie);
+ 
+ 	if (pcie_cfg->override_no_snoop)
+ 		writel(WR_NO_SNOOP_OVERRIDE_EN | RD_NO_SNOOP_OVERRIDE_EN,
+diff --git a/drivers/pci/pwrctrl/Kconfig b/drivers/pci/pwrctrl/Kconfig
+index 9eec767cd..ecfd49993 100644
+--- a/drivers/pci/pwrctrl/Kconfig
++++ b/drivers/pci/pwrctrl/Kconfig
+@@ -7,9 +7,12 @@ config PCI_PWRCTRL
+ 	tristate
+ 
+ config PCI_PWRCTRL_PWRSEQ
+-	tristate
++	tristate "PCI Power Control via power sequencing (WCN/ath11k/ath12k)"
+ 	select POWER_SEQUENCING
+ 	select PCI_PWRCTRL
++	help
++	  Power-sequenced PCI endpoints such as WCN7850 (ath12k). Prefer Y so
++	  the slot is powered before the PCIe host finishes first link train.
+ 
+ config PCI_PWRCTRL_GENERIC
+ 	tristate "Generic PCI Power Control driver for PCI slots and endpoints"
+diff --git a/drivers/net/wireless/ath/ath12k/Kconfig b/drivers/net/wireless/ath/ath12k/Kconfig
+index 4a2b240f9..e90f4b58b 100644
+--- a/drivers/net/wireless/ath/ath12k/Kconfig
++++ b/drivers/net/wireless/ath/ath12k/Kconfig
+@@ -6,7 +6,7 @@ config ATH12K
+ 	select MHI_BUS
+ 	select QRTR
+ 	select QRTR_MHI
+-	select PCI_PWRCTRL_PWRSEQ if HAVE_PWRCTRL
++	imply PCI_PWRCTRL_PWRSEQ if HAVE_PWRCTRL
+ 	help
+ 	  Enable support for Qualcomm Technologies Wi-Fi 7 (IEEE
+ 	  802.11be) family of chipsets, for example WCN7850 and

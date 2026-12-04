@@ -1,0 +1,97 @@
+# Nubia Z60 Ultra（cerro / NX721J，SM8650）内核 delta
+
+从 [ycrrongos/SM8650-mainline_linux-cerro](https://github.com/ycrrongos/SM8650-mainline_linux-cerro)
+的 `kernel/cerro.patch`（基线 linux **v7.2-rc5**）按子系统拆出来的 9 段，目标是
+armadaos-freedom 的 **linux-7.2.6**。
+
+**当前状态：已拆分、已核对依赖、未 rebase。** rc5 → 7.2.6 只有一处 rc 级别的改动，
+显示栈（DPU/DSI）又被 armadaos 自己的 07xx 补丁改过，所以 0801 / 0803 大概率要手工解冲突；
+0800 我逐符号核对过 7.2.6 源码，可以直接过。
+
+```
+0800  drm/panel   RM692H0 (ZTE BF068) 面板驱动 + DSI 标志位   P0  自包含，已验证符号齐全
+0801  drm/msm     DPU cmd-mode 收尾（清 blendstage / 释放 LM）  P0  与 armadaos DPU 补丁冲突风险高
+0802  drm/msm     DP display                                    P2  只影响 USB-C DP 输出
+0803  pci         pcie-qcom WCN7850 枚举 + ath12k Kconfig        P1  415 行硬编码 PHY 微码序列
+0804  soc         pmic_glink 去掉 PDR 等待                       P1  否则 cerro ADSP 永远 -ENOENT
+0805  power       qcom_battmgr 单位/限流修正                     P1
+0806  input       aw86927 自定义波形                             P2  上游可能已有，先确认
+0807  net/ipa     cerro LTE 数据通路                             P2
+0808  media       camss C-PHY                                    P3  相机，最后做
+```
+
+## 0800 为什么是自包含的（核对记录）
+
+对 linux-7.2.6 的实际源码逐符号查过，面板驱动用到的外部符号**全部存在**：
+
+| 符号 | 7.2.6 |
+| --- | --- |
+| `devm_drm_panel_alloc` | `include/drm/drm_panel.h` ✓ |
+| `mipi_dsi_compression_mode_ext_multi`、`mipi_dsi_picture_parameter_set_multi`、`mipi_dsi_msleep`、`mipi_dsi_dcs_set_display_{on,off}_multi` | `include/drm/drm_mipi_dsi.h` ✓ |
+| `mipi_dsi_dcs_set_display_brightness_large` | 同上 ✓（驱动 3515 级背光靠它） |
+| `drm_dsc_set_const_params` / `set_rc_buf_thresh` / `setup_rc_params` / `compute_rc_parameters` / `pps_payload_pack` / `initial_scale_value` | `include/drm/display/drm_dsc_helper.h` ✓ |
+| `DRM_DISPLAY_DSC_HELPER`（Kconfig select） | `drivers/gpu/drm/panel/Kconfig` ✓ |
+
+唯一缺的是 `MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT`，已经合进 0800 自己（见下）。
+
+## 相对上游 cerro.patch 我改了 3 处，都是核对后决定的
+
+1. **`MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT` 用 BIT(13)，不用原作者的 BIT(8)**
+   原补丁在 `drm_mipi_dsi.h` 里新开 `BIT(8)`；而 7.4-rc5 上游已经以 `BIT(13)` 落地了同一个
+   标志。7.2.6 里 BIT(8) 空着、BIT(13) 也空着，用 13 的好处是将来 armadaos 升内核时这段
+   自动消失，不会变成一个「同义不同值」的暗坑。这个标志目前**只被写、没有被读**（面板
+   驱动设置 mode_flags，msm dsi_host 不看它），所以取值不影响行为。
+2. **丢掉原 `dsi.h` / `dsi_host.c` 两个 hunk**：一个是纯注释，另一个新增
+   `msm_dsi_host_get_display_mode()` —— 在整个 cerro 树和本 series 里**没有任何调用者**。
+   留着只是 rebase 噪音。
+3. **DTS 与两个 Makefile 不进 `patches/`**（见下表）。
+
+| 原补丁里的文件 | 处置 |
+| --- | --- |
+| `arch/arm64/boot/dts/qcom/sm8650-nubia-cerro.dts` | 作为设备树放 `packages/kernel/dts/`，见 [`../sm8650-nubia-cerro.dts`](../sm8650-nubia-cerro.dts) |
+| `arch/arm64/boot/dts/qcom/Makefile` | armadaos 的 `build-kernel.sh` 会自动追加 `dtb-$(CONFIG_ARCH_QCOM) += ...`，再打会重复 |
+| `arch/arm64/kernel/{Makefile,sm8650-nubia-cerro-dtb-wrap.S}` | 把 cerro DTB 编进内核镜像的 hack，用来对付原厂 ABL 传 Android DT。kShimC 自己把 DTB 作为 `Image-0x` 载荷传，不需要 |
+
+## 用法
+
+```bash
+# 在已经打过 armadaos packages/kernel/patches 的 7.2.6 树上
+./apply-cerro-series.sh ~/linux-7.2.6 --dry-run     # 先看哪些能干净过
+./apply-cerro-series.sh ~/linux-7.2.6 --only 0800   # 只上显示驱动
+```
+
+脚本先按 `-F0`（armadaos `build-kernel.sh` 的强校验口径）尝试，失败再退回
+`git apply -3`，两者都失败的会列出来等你手工 rebase —— 它不会用 fuzz 硬塞，
+因为显示补丁里一个模糊匹配的 hunk 换来的就是一块亮不起来、也没法从 EDL 里调试的屏。
+
+## Rebase recipe
+
+正确做法是在**目标树里**做三方合并，而不是在 rc5 上重写 diff：
+
+```bash
+# 1. armadaos 的 7.2.6 构建树（已打完 packages/kernel/patches）先变成 git 仓库
+cd ~/build/armadaos-kernel/linux-7.2.6      # build-kernel.sh 的工作目录
+git init && git add -A && git commit -m "armadaos 7.2.6 + patches"
+git checkout -b cerro
+
+# 2. 一个子系统一次三方合并；冲突以冲突标记留在工作区
+for g in 0800 0801 0804 0805 0802 0803 0806 0807 0808; do
+    git apply --3way ../patches/$g-*.patch || { echo "== $g: resolve"; break; }
+    git add -A && git commit -m "$g"
+done
+
+# 3. 解完冲突导出最终版（由 git 生成，天然能 -F0 干净应用）
+git format-patch master --numbered --prefix=08 -o ../patches-rebased
+```
+
+顺序按依赖排：0800 面板 → 0801 DPU（面板点亮后马上要它收尾）→ 0804/0805 电源
+（电池/充电是能否进桌面的前提）→ 其余。每上完一段就 `make Image dtbs modules` 编一次，
+别攒到最后 —— 编译错误和运行期黑屏混在一起最难查。
+
+## 两个容易踩的点
+
+1. **0801 不是"锦上添花"**：它修的是 cmd-mode 退出/关屏时 DPU 的清扫（清 blendstage、
+   释放 LM、`dpu_encoder_helper_phys_cleanup()`）。缺了它，典型表现是退出游戏后黑屏、
+   或者 gamescope 切分辨率后残影 —— 现象像驱动 bug，其实是状态没清。
+2. **0806 aw86927**：7.2.6 上游已有 `drivers/input/misc/aw86927.c`，先
+   `grep -n FF_CUSTOM drivers/input/misc/aw86927.c`，有就整段丢掉，只保留差异 hunk。

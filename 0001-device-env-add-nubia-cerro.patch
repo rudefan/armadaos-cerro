@@ -1,0 +1,49 @@
+From: <your name> <you@example.com>
+Subject: [PATCH] device-env: recognise the Nubia Z60 Ultra (cerro)
+
+Add a device profile for the Nubia Z60 Ultra (SM8650, DT model
+"Nubia Z60 Ultra", compatible "nubia,cerro"). The SM8650 CPU topology
+defaults already match this SoC, so only the profile lookup is needed.
+
+Apply with: git apply 0001-device-env-add-nubia-cerro.patch
+If the context has moved, the patch is two one-line edits; see the end
+of this file.
+---
+ system_files/usr/libexec/armada/device-env | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/system_files/usr/libexec/armada/device-env b/system_files/usr/libexec/armada/device-env
+--- a/system_files/usr/libexec/armada/device-env
++++ b/system_files/usr/libexec/armada/device-env
+@@ -41,7 +41,8 @@
+     "Lenovo Legion Tab Y700 5th Gen"|"Lenovo Legion Y700 Gen 5 (TB323FU)"|"Lenovo Legion Tab Y700 (TB323FU)") profile=lenovo-tb323fu ;;
+     "Lenovo Legion Y700 Gen4") profile=lenovo-tb322fc ;;
+     "Lenovo Xiaoxin Pad Pro GT (TB710FU)") profile=lenovo-tb710fu ;;
++    "Nubia Z60 Ultra") profile=nubia-cerro ;;
+     *) profile= ;;
+ esac
+ 
+@@ -59,6 +60,10 @@
+         if [[ "$entry" == "lenovo,tb710fu" ]]; then
+             profile=lenovo-tb710fu
+             break
+         fi
++        if [[ "$entry" == "nubia,cerro" ]]; then
++            profile=nubia-cerro
++            break
++        fi
+     done <"$dt_root/compatible"
+ fi
+ 
+-- 
+2.43.0
+
+Manual fallback (two edits in system_files/usr/libexec/armada/device-env):
+1. In the `case "$model" in` block, after the TB710FU line, add:
+       "Nubia Z60 Ultra") profile=nubia-cerro ;;
+2. In the `while IFS= read -r -d '' entry` loop, after the
+   `lenovo,tb710fu` block, add:
+       if [[ "$entry" == "nubia,cerro" ]]; then
+           profile=nubia-cerro
+           break
+       fi

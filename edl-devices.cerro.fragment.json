@@ -1,0 +1,65 @@
+{
+  "_comment": [
+    "Draft profile for build_files/edl-devices.json (schemaVersion 1).",
+    "This is PHASE D material: it only becomes usable once the kShimC runtime",
+    "exists (configs/cerro_android_defconfig), the cerro DTB ships in the",
+    "image (qcom/sm8650-nubia-cerro.dtb) and the firmware paths below have been",
+    "dumped from a real device and pinned by sha256.",
+    "Paste the object into the top-level \"profiles\" map under the key below."
+  ],
+  "CERRO": {
+    "displayName": "Nubia Z60 Ultra",
+    "compatible": {
+      "soc": "SM8650",
+      "device": "cerro"
+    },
+    "dtb": "qcom/sm8650-nubia-cerro.dtb",
+    "required": [
+      "nubia,cerro",
+      "qcom,sm8650"
+    ],
+    "forbidden": [
+      "lenovo,elden",
+      "lenovo,tb710fu",
+      "lenovo,tb323fu",
+      "qcom,sm8750",
+      "qcom,sm8850",
+      "qcom,kaanapali"
+    ],
+    "extraArgs": [
+      "clk_ignore_unused",
+      "pd_ignore_unused",
+      "regulator_ignore_unused"
+    ],
+    "runtimeConfig": "configs/cerro_android_defconfig",
+    "runtimeCmakeArgs": [
+      "-DKSHIM_TB323FU_ANDROID_TOUCH_4M8_TRIAL=OFF"
+    ],
+    "bootPartitionBytes": 100663296,
+    "diagnosticMode": "rd-break",
+    "bootRequirements": {
+      "_todo": "Replace every path below with what actually lives in the Z60 Ultra vendor/firmware partition; pin each sha256 after the first successful dump.",
+      "earlyFirmware": [
+        "qcom/sm8650/cerro/adsp.mbn",
+        "qcom/sm8650/cerro/adsp_dtb.mbn",
+        "qcom/sm8650/cerro/cdsp.mbn",
+        "qcom/sm8650/cerro/cdsp_dtb.mbn",
+        "qca/hmtbtfw20.tlv",
+        "qca/hmtnv20.bin"
+      ],
+      "earlyDrivers": [
+        "qcom_pil_info",
+        "qcom_common",
+        "qcom_sysmon",
+        "qcom_q6v5",
+        "qcom_q6v5_pas",
+        "hci_uart",
+        "btqca"
+      ],
+      "firmwareSha256": {
+        "_todo": "fill after dump"
+      },
+      "moduleAliases": {}
+    }
+  }
+}

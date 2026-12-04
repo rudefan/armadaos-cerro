@@ -1,0 +1,87 @@
+# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
+# 0807-net-ipa-cerro-lte
+# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
+# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
+# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
+diff --git a/drivers/net/ipa/data/ipa_data-v5.5.c b/drivers/net/ipa/data/ipa_data-v5.5.c
+index 741ae21d9..43a9eba64 100644
+--- a/drivers/net/ipa/data/ipa_data-v5.5.c
++++ b/drivers/net/ipa/data/ipa_data-v5.5.c
+@@ -135,7 +135,10 @@ static const struct ipa_gsi_endpoint_data ipa_gsi_endpoint_data[] = {
+ 	[IPA_ENDPOINT_AP_MODEM_RX] = {
+ 		.ee_id		= GSI_EE_AP,
+ 		.channel_id	= 1,
+-		.endpoint_id	= 23,
++		/* Aurora IPA v5.5 APPS_WAN_CONS is EP 24 / GSI ch 1.
++		 * EP 23 is WAN_COAL on this generation; v5.0's 23 was copied forward.
++		 */
++		.endpoint_id	= 24,
+ 		.toward_ipa	= false,
+ 		.channel = {
+ 			.tre_count	= 256,
+@@ -168,7 +171,8 @@ static const struct ipa_gsi_endpoint_data ipa_gsi_endpoint_data[] = {
+ 	[IPA_ENDPOINT_MODEM_AP_RX] = {
+ 		.ee_id		= GSI_EE_MODEM,
+ 		.channel_id	= 7,
+-		.endpoint_id	= 21,
++		/* Aurora IPA v5.5 Q6_WAN_CONS is EP 22 / GSI ch 7 (v5.0 was 21). */
++		.endpoint_id	= 22,
+ 		.toward_ipa	= false,
+ 	},
+ 	[IPA_ENDPOINT_MODEM_DL_NLO_TX] = {
+diff --git a/drivers/net/ipa/ipa_endpoint.c b/drivers/net/ipa/ipa_endpoint.c
+index 0bd9b9fbb..34c1d1946 100644
+--- a/drivers/net/ipa/ipa_endpoint.c
++++ b/drivers/net/ipa/ipa_endpoint.c
+@@ -521,6 +521,7 @@ static void ipa_endpoint_force_close(struct ipa_endpoint *endpoint)
+ 	iowrite32(mask, ipa->reg_virt + reg_n_offset(reg, unit));
+ }
+ 
++
+ /**
+  * ipa_endpoint_suspend_aggr() - Emulate suspend interrupt
+  * @endpoint:	Endpoint on which to emulate a suspend
+diff --git a/drivers/net/ipa/ipa_endpoint.h b/drivers/net/ipa/ipa_endpoint.h
+index e7d8ae6c6..637c51c03 100644
+--- a/drivers/net/ipa/ipa_endpoint.h
++++ b/drivers/net/ipa/ipa_endpoint.h
+@@ -204,4 +204,5 @@ void ipa_endpoint_trans_complete(struct ipa_endpoint *endpoint,
+ void ipa_endpoint_trans_release(struct ipa_endpoint *endpoint,
+ 				struct gsi_trans *trans);
+ 
++
+ #endif /* _IPA_ENDPOINT_H_ */
+diff --git a/drivers/net/ipa/ipa_modem.c b/drivers/net/ipa/ipa_modem.c
+index 9b136f6b8..333a1a837 100644
+--- a/drivers/net/ipa/ipa_modem.c
++++ b/drivers/net/ipa/ipa_modem.c
+@@ -98,6 +98,7 @@ static int ipa_stop(struct net_device *netdev)
+ 
+ 	netif_stop_queue(netdev);
+ 
++
+ 	ipa_endpoint_disable_one(priv->rx);
+ 	ipa_endpoint_disable_one(priv->tx);
+ out_power_put:
+diff --git a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
+index d771f3a71..9082cd4c5 100644
+--- a/drivers/net/ipa/ipa_qmi.c
++++ b/drivers/net/ipa/ipa_qmi.c
+@@ -380,7 +380,7 @@ init_modem_driver_req(struct ipa_qmi *ipa_qmi)
+ 			req.hw_stats_quota_base_addr =
+ 				ipa->mem_offset + mem->offset;
+ 			req.hw_stats_quota_size_valid = 1;
+-			req.hw_stats_quota_size = ipa->mem_offset + mem->size;
++			req.hw_stats_quota_size = mem->size; /* cerro: was wrongly mem_offset+size */
+ 		}
+ 
+ 		/* If the DROP stats region is defined, include it */
+@@ -390,7 +390,7 @@ init_modem_driver_req(struct ipa_qmi *ipa_qmi)
+ 			req.hw_stats_drop_base_addr =
+ 				ipa->mem_offset + mem->offset;
+ 			req.hw_stats_drop_size_valid = 1;
+-			req.hw_stats_drop_size = ipa->mem_offset + mem->size;
++			req.hw_stats_drop_size = mem->size; /* cerro: was wrongly mem_offset+size */
+ 		}
+ 	}
+ 
