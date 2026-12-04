@@ -1,10 +1,10 @@
-## build-kernel failure (run 9)
+## build-kernel failure (run 13)
 
 ```text
-203:  ✓ 0529-ASoC-qdsp6-q6apm-fail-the-graph-open-when-the-DSP-rejects-it.patch
-364:Hunk #1 FAILED at 2573.
-365:1 out of 1 hunk FAILED
-406:ERROR: some patches failed. Look for *.rej files in /home/runner/work/_temp/kbuild/linux-7.2.6 and either:
+204:  ✓ 0529-ASoC-qdsp6-q6apm-fail-the-graph-open-when-the-DSP-rejects-it.patch
+365:Hunk #1 FAILED at 2583.
+366:1 out of 1 hunk FAILED
+407:ERROR: some patches failed. Look for *.rej files in /home/runner/work/_temp/kbuild/linux-7.2.6 and either:
 ```
 
 ### log tail
@@ -63,7 +63,7 @@ The text leading up to this was:
 --------------------------
 checking file drivers/gpu/drm/msm/dsi/dsi_host.c
 Using Plan A...
-Hunk #1 FAILED at 2573.
+Hunk #1 FAILED at 2583.
 1 out of 1 hunk FAILED
 Hmm...  The next patch looks like a unified diff to me...
 The text leading up to this was:
