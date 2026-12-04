@@ -41,10 +41,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
-            bc bison flex libssl-dev libelf-dev \
+            bc bison flex libssl-dev libelf-dev dwarves \
             python3 patch xz-utils cpio rsync zstd \
             device-tree-compiler git ca-certificates
           aarch64-linux-gnu-gcc --version | head -1
+          pahole --version
 
       - name: Fetch armadaos-freedom
         run: |
