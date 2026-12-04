@@ -6,7 +6,7 @@
 diff --git a/include/drm/drm_mipi_dsi.h b/include/drm/drm_mipi_dsi.h
 --- a/include/drm/drm_mipi_dsi.h
 +++ b/include/drm/drm_mipi_dsi.h
-@@ -135,6 +135,9 @@
+@@ -135,6 +135,8 @@
  /* device supports non-continuous clock behavior (DSI spec 5.6.1) */
  #define MIPI_DSI_CLOCK_NON_CONTINUOUS	BIT(10)
  /* transmit data in low power */
