@@ -2,9 +2,28 @@
 # 0800-drm-panel-raydium-rm692h0
 # Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
 # Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
-# Note: MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT (BIT 13) is already added by
-#       armadaos 0141-drm-panel-add-nt36536-and-dsc-packet-support.patch, so this
-#       patch only carries the panel driver, its Kconfig entry and Makefile wiring.
+# Note 1: MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT (BIT 13) is already added by
+#         armadaos 0141-drm-panel-add-nt36536-and-dsc-packet-support.patch.
+# Note 2: the panel driver carries its own prototype and calls
+#         msm_dsi_host_get_display_mode() from rm692h0_pending_hz(), so dsi_host.c
+#         only needs the accessor implementation; the original dsi.h prototype and
+#         the comment-only DSC hunk are dropped (armadaos 0141 rewrites that block).
+diff --git a/drivers/gpu/drm/msm/dsi/dsi_host.c b/drivers/gpu/drm/msm/dsi/dsi_host.c
+--- a/drivers/gpu/drm/msm/dsi/dsi_host.c
++++ b/drivers/gpu/drm/msm/dsi/dsi_host.c
+@@ -2573,6 +2573,12 @@ int msm_dsi_host_power_off(struct mipi_dsi_host *host)
+ 	return 0;
+ }
+ 
++const struct drm_display_mode *
++msm_dsi_host_get_display_mode(struct mipi_dsi_host *host)
++{
++	return to_msm_dsi_host(host)->mode;
++}
++
+ int msm_dsi_host_set_display_mode(struct mipi_dsi_host *host,
+ 				  const struct drm_display_mode *mode)
+ {
 diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
 index 3eac4d0f8..a78d74535 100644
 --- a/drivers/gpu/drm/panel/Kconfig
