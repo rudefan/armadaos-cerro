@@ -6,6 +6,13 @@ name: build-kernel
 # from you is a GitHub account and internet access.
 
 on:
+  push:
+    paths:
+      - 'patches/**'
+      - 'apply-delta.sh'
+      - 'sm8650-nubia-cerro.dts'
+      - 'nubia-cerro.conf'
+      - '.github/workflows/build-kernel.yml'
   workflow_dispatch:
     inputs:
       mode:
@@ -57,7 +64,7 @@ jobs:
         env:
           WORK_DIR: ${{ runner.temp }}/kbuild
           OUT_DIR: ${{ github.workspace }}/out
-          KERNEL_HOST_CHECKS_ONLY: ${{ inputs.mode == 'checks' && '1' || '' }}
+          KERNEL_HOST_CHECKS_ONLY: ${{ (github.event_name == 'push' || inputs.mode == 'checks') && '1' || '' }}
         run: |
           set -o pipefail
           bash "$RUNNER_TEMP/armadaos/packages/kernel/scripts/build-kernel.sh" 2>&1 | tee build.log
