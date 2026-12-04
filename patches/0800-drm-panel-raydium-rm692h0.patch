@@ -2,19 +2,9 @@
 # 0800-drm-panel-raydium-rm692h0
 # Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
 # Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
-# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
-diff --git a/include/drm/drm_mipi_dsi.h b/include/drm/drm_mipi_dsi.h
---- a/include/drm/drm_mipi_dsi.h
-+++ b/include/drm/drm_mipi_dsi.h
-@@ -135,6 +135,8 @@
- /* device supports non-continuous clock behavior (DSI spec 5.6.1) */
- #define MIPI_DSI_CLOCK_NON_CONTINUOUS	BIT(10)
- /* transmit data in low power */
- #define MIPI_DSI_MODE_LPM		BIT(11)
-+/* DSC: pack every slice of one line into a single packet (slice_per_pkt > 1). */
-+#define MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT	BIT(13)
- /* transmit data ending at the same time for all lanes within one hsync */
- #define MIPI_DSI_HS_PKT_END_ALIGNED	BIT(12)
+# Note: MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT (BIT 13) is already added by
+#       armadaos 0141-drm-panel-add-nt36536-and-dsc-packet-support.patch, so this
+#       patch only carries the panel driver, its Kconfig entry and Makefile wiring.
 diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
 index 3eac4d0f8..a78d74535 100644
 --- a/drivers/gpu/drm/panel/Kconfig
@@ -205,11 +195,11 @@ index 000000000..912ab9eb2
 +}
 +
 +/*
-+ * DRM modes for KDE/KWin (Display settings → refresh rate).
++ * DRM modes for KDE/KWin (Display settings 鈫?refresh rate).
 + * 60/120 porches from vendor timing@0/@1; 90 = linear mid + BD=0x02.
 + */
 +static const struct drm_display_mode rm692h0_modes[] = {
-+	{ /* 120Hz — preferred */
++	{ /* 120Hz 鈥?preferred */
 +		.clock = (1116 + 26 + 8 + 76) * (2480 + 56 + 8 + 8) * 120 / 1000,
 +		.hdisplay = 1116,
 +		.hsync_start = 1116 + 26,
@@ -223,7 +213,7 @@ index 000000000..912ab9eb2
 +		.height_mm = 157,
 +		.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
 +	},
-+	{ /* 90Hz — cerro mid porch between 60 and 120 */
++	{ /* 90Hz 鈥?cerro mid porch between 60 and 120 */
 +		.clock = (1116 + 137 + 8 + 206) * (2480 + 56 + 8 + 8) * 90 / 1000,
 +		.hdisplay = 1116,
 +		.hsync_start = 1116 + 137,
@@ -291,7 +281,7 @@ index 000000000..912ab9eb2
 +	else
 +		bd = 0x05;
 +
-+	dev_err(&dsi->dev, "cerro: rm692h0 timing-switch %u→%u Hz (BD=0x%02x)\n",
++	dev_err(&dsi->dev, "cerro: rm692h0 timing-switch %u鈫?u Hz (BD=0x%02x)\n",
 +		ctx->cur_vrefresh, hz, bd);
 +
 +	dsi->mode_flags |= MIPI_DSI_MODE_LPM;
@@ -395,7 +385,7 @@ index 000000000..912ab9eb2
 +	/*
 +	 * s5bl: s5bk + init code FE00 C2/36/35/53 + FE60 block.
 +	 * Skip poison B3 7F. Goal: grow toward emission while keeping 0x9c.
-+	 * s5ew: BD selects panel TE rate — vendor 0x00=60, 0x05=120;
++	 * s5ew: BD selects panel TE rate 鈥?vendor 0x00=60, 0x05=120;
 +	 * 90Hz uses 0x02 (cerro-interpolated; no vendor timing@90).
 +	 */
 +	if (hz <= 75)
@@ -427,7 +417,7 @@ index 000000000..912ab9eb2
 +					      ARRAY_SIZE(bd_cmd));
 +	}
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x15, 0xfe, 0xa1);
-+	/* SKIP: 0x15, 0xb3, 0x7f — confirmed poison (s5ba → 0x00) */
++	/* SKIP: 0x15, 0xb3, 0x7f 鈥?confirmed poison (s5ba 鈫?0x00) */
 +
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x15, 0xfe, 0x00);
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x15, 0xfa, 0x01);
@@ -496,7 +486,7 @@ index 000000000..912ab9eb2
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x39, 0xc3, 0x87);
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x39, 0xc4, 0xff);
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x39, 0xc5, 0x7f);
-+	/* VESA 10bit / FE D2 — first chunk */
++	/* VESA 10bit / FE D2 鈥?first chunk */
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x15, 0xfe, 0x00);
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x15, 0xfa, 0x01);
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x15, 0xfe, 0xd2);
