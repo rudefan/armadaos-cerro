@@ -1,0 +1,89 @@
+name: build-kernel
+
+# Cross-compiles the armadaos 7.2.6 kernel (armadaos patches + the nine
+# Nubia Z60 Ultra patches in this repo) on a stock x86_64 Ubuntu runner.
+# No Linux machine of your own is needed: the only thing this workflow needs
+# from you is a GitHub account and internet access.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "full = compile Image/dtbs/modules, checks = patch+source checks only"
+        type: choice
+        options: [full, checks]
+        default: full
+      keep_work:
+        description: "keep the extracted kernel tree in the artifact (big, for debugging)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            bc bison flex libssl-dev libelf-dev \
+            python3 patch xz-utils cpio rsync zstd \
+            device-tree-compiler git ca-certificates
+          aarch64-linux-gnu-gcc --version | head -1
+
+      - name: Fetch armadaos-freedom
+        run: |
+          set -euo pipefail
+          git clone --depth 1 \
+            https://github.com/ArmadaOS-Freedom/armadaos-freedom \
+            "$RUNNER_TEMP/armadaos"
+          cd "$RUNNER_TEMP/armadaos"
+          git rev-parse --short HEAD | sed 's/^/armadaos HEAD /'
+
+      - name: Apply the cerro delta
+        run: |
+          set -euo pipefail
+          bash ./apply-delta.sh "$RUNNER_TEMP/armadaos"
+
+      - name: Build
+        env:
+          WORK_DIR: ${{ runner.temp }}/kbuild
+          OUT_DIR: ${{ github.workspace }}/out
+          KERNEL_HOST_CHECKS_ONLY: ${{ inputs.mode == 'checks' && '1' || '' }}
+        run: |
+          set -o pipefail
+          bash "$RUNNER_TEMP/armadaos/packages/kernel/scripts/build-kernel.sh" 2>&1 | tee build.log
+
+      - name: Show output
+        if: always()
+        run: |
+          echo "--- out/"; find out -maxdepth 3 -type f -printf '%10s  %p\n' | sort -k2 || true
+          echo "--- log tail"; tail -40 build.log || true
+
+      - name: Upload kernel tarball and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: armada-kernel-cerro
+          path: |
+            out/**
+            build.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload kernel work tree (debug)
+        if: always() && inputs.keep_work
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-work-tree
+          path: ${{ runner.temp }}/kbuild/linux-7.2.6/.config
+          if-no-files-found: ignore
+          retention-days: 7
