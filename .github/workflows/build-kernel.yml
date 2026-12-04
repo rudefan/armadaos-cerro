@@ -85,6 +85,18 @@ jobs:
             echo '```text'
             tail -100 build.log || true
             echo '```'
+            echo
+            echo '### dsi_host.c around set_display_mode (armadaos tree + patches)'
+            echo '```text'
+            f="$RUNNER_TEMP/kbuild/linux-7.2.6/drivers/gpu/drm/msm/dsi/dsi_host.c"
+            if [ -f "$f" ]; then
+              grep -n 'msm_dsi_host_set_display_mode\|msm_dsi_host_power_off\|msm_dsi_host_get_display_mode' "$f" || true
+              n=$(grep -n 'int msm_dsi_host_set_display_mode' "$f" | head -1 | cut -d: -f1)
+              if [ -n "$n" ]; then sed -n "$((n-45)),$((n+12))p" "$f"; fi
+            else
+              echo "missing $f"
+            fi
+            echo '```'
           } > ci-last-failure.md
           cat ci-last-failure.md
 
