@@ -1,120 +1,112 @@
-## build-kernel failure (run 8)
+## build-kernel failure (run 9)
 
 ```text
-204:  ✓ 0529-ASoC-qdsp6-q6apm-fail-the-graph-open-when-the-DSP-rejects-it.patch
-448:PASS a managed subdevice that explicitly enables events is rejected
-449:PASS a managed subdevice with custom event callbacks is rejected
-518:PASS post-release fault rejects an active PM get without a double disable
-7197:  CC [M]  net/ipv4/netfilter/nf_reject_ipv4.o
-7203:  CC [M]  net/ipv4/netfilter/nft_reject_ipv4.o
-7235:  CC [M]  net/netfilter/nft_reject.o
-7238:  CC [M]  net/netfilter/nft_reject_inet.o
-7367:  CC [M]  net/ipv6/netfilter/nf_reject_ipv6.o
-7372:  CC [M]  net/ipv6/netfilter/nft_reject_ipv6.o
-12676:drivers/input/touchscreen/nt36532/nt36xxx_ext_proc.c:1042:9: warning: no previous prototype for ‘nvt_edge_reject_set’ [-Wmissing-prototypes]
-12677: 1042 | int32_t nvt_edge_reject_set(int32_t status) {
+203:  ✓ 0529-ASoC-qdsp6-q6apm-fail-the-graph-open-when-the-DSP-rejects-it.patch
+364:Hunk #1 FAILED at 2573.
+365:1 out of 1 hunk FAILED
+406:ERROR: some patches failed. Look for *.rej files in /home/runner/work/_temp/kbuild/linux-7.2.6 and either:
 ```
 
 ### log tail
 ```text
-  CC      drivers/interconnect/debugfs-client.o
-  CC      drivers/interconnect/qcom/sm8550.o
-  CC [M]  drivers/soundwire/qcom.o
-  CC [M]  drivers/bluetooth/btintel.o
-  CC      drivers/interconnect/qcom/sm8650.o
-  CC [M]  drivers/hwtracing/coresight/coresight-core.o
-  CC      drivers/interconnect/qcom/sm8750.o
-  LD [M]  drivers/soundwire/soundwire-bus.o
-  LD [M]  drivers/soundwire/soundwire-qcom.o
-  CC      drivers/interconnect/icc-clk.o
-  CC      drivers/interconnect/qcom/x1e80100.o
-  CC [M]  drivers/hwtracing/stm/core.o
-  CC      drivers/interconnect/qcom/smd-rpm.o
-  CC [M]  drivers/bluetooth/btmrvl_main.o
-  CC      drivers/interconnect/qcom/icc-rpm.o
-  CC [M]  drivers/hwtracing/coresight/coresight-etm-perf.o
-  CC [M]  drivers/hwtracing/stm/policy.o
-  CC      drivers/interconnect/qcom/icc-rpm-clocks.o
-  CC [M]  drivers/bluetooth/btmrvl_debugfs.o
-  CC [M]  drivers/hwtracing/stm/p_basic.o
-  CC [M]  drivers/hwtracing/coresight/coresight-platform.o
-  CC [M]  drivers/interconnect/qcom/msm8916.o
-  CC [M]  drivers/hwtracing/stm/p_sys-t.o
-  CC [M]  drivers/interconnect/qcom/qcs404.o
-  LD [M]  drivers/hwtracing/stm/stm_core.o
-  LD [M]  drivers/hwtracing/stm/stm_p_basic.o
-  LD [M]  drivers/hwtracing/stm/stm_p_sys-t.o
-  CC [M]  drivers/hwtracing/coresight/coresight-sysfs.o
-  CC [M]  drivers/bluetooth/btmrvl_sdio.o
-  LD [M]  drivers/interconnect/qcom/qnoc-msm8916.o
-  AR      drivers/interconnect/qcom/built-in.a
-  CC [M]  drivers/gnss/core.o
-  LD [M]  drivers/interconnect/qcom/qnoc-qcs404.o
-  AR      drivers/interconnect/built-in.a
-  CC [M]  drivers/hwtracing/coresight/coresight-syscfg.o
-  CC [M]  drivers/gnss/serial.o
-  CC [M]  drivers/bluetooth/btqcomsmd.o
-  CC [M]  drivers/gnss/mtk.o
-  CC [M]  drivers/hwtracing/coresight/coresight-config.o
-  CC [M]  drivers/counter/counter-core.o
-  CC [M]  drivers/bluetooth/btbcm.o
-  CC [M]  drivers/counter/counter-sysfs.o
-  LD [M]  drivers/gnss/gnss.o
-  LD [M]  drivers/gnss/gnss-serial.o
-  LD [M]  drivers/gnss/gnss-mtk.o
-  CC [M]  drivers/hwtracing/coresight/coresight-cfg-preload.o
-  CC [M]  drivers/bluetooth/btrtl.o
-  CC [M]  drivers/counter/counter-chrdev.o
-  CC [M]  drivers/hwtracing/coresight/coresight-cfg-afdo.o
-  AR      drivers/built-in.a
-  CC [M]  drivers/counter/rz-mtu3-cnt.o
-  CC [M]  drivers/bluetooth/btqca.o
-  CC [M]  drivers/hwtracing/coresight/coresight-cfg-pstop.o
-  CC [M]  drivers/bluetooth/btmtk.o
-  CC [M]  drivers/counter/stm32-timer-cnt.o
-  CC [M]  drivers/hwtracing/coresight/coresight-syscfg-configfs.o
-  CC [M]  drivers/bluetooth/btnxpuart.o
-  CC [M]  drivers/counter/ti-eqep.o
-  CC [M]  drivers/hwtracing/coresight/coresight-trace-id.o
-  CC [M]  drivers/bluetooth/btrsi.o
-  LD [M]  drivers/counter/counter.o
-  CC [M]  drivers/hwtracing/coresight/coresight-tmc-core.o
-  CC [M]  drivers/hwtracing/coresight/coresight-tmc-etf.o
-  CC [M]  drivers/hwtracing/coresight/coresight-tmc-etr.o
-  LD [M]  drivers/bluetooth/hci_uart.o
-  LD [M]  drivers/bluetooth/btmrvl.o
-  CC [M]  drivers/hwtracing/coresight/coresight-tpiu.o
-  CC [M]  drivers/hwtracing/coresight/coresight-etb10.o
-  CC [M]  drivers/hwtracing/coresight/coresight-funnel.o
-  CC [M]  drivers/hwtracing/coresight/coresight-replicator.o
-  CC [M]  drivers/hwtracing/coresight/coresight-stm.o
-  CC [M]  drivers/hwtracing/coresight/coresight-cpu-debug.o
-  CC [M]  drivers/hwtracing/coresight/coresight-catu.o
-  CC [M]  drivers/hwtracing/coresight/coresight-cti-core.o
-  CC [M]  drivers/hwtracing/coresight/coresight-cti-platform.o
-  CC [M]  drivers/hwtracing/coresight/coresight-cti-sysfs.o
-  LD [M]  drivers/hwtracing/coresight/coresight.o
-  LD [M]  drivers/hwtracing/coresight/coresight-tmc.o
-  LD [M]  drivers/hwtracing/coresight/coresight-cti.o
-  AR      built-in.a
-  AR      built-in-fixup.a
-  COPY    vmlinux.a
-  LD      vmlinux.o
-  MODPOST Module.symvers
-  CC      .vmlinux.export.o
-  UPD     include/generated/utsversion.h
-  CC      init/version-timestamp.o
-  KSYMS   .tmp_vmlinux0.kallsyms.S
-  AS      .tmp_vmlinux0.kallsyms.o
-  LD      .tmp_vmlinux1
-aarch64-linux-gnu-ld: Unexpected GOT/PLT entries detected!
-aarch64-linux-gnu-ld: Unexpected run-time procedure linkages detected!
-aarch64-linux-gnu-ld: drivers/gpu/drm/panel/panel-raydium-rm692h0.o: in function `rm692h0_pending_hz':
-armada-kernel-build/linux-7.2.6/drivers/gpu/drm/panel/panel-raydium-rm692h0.c:212:(.text+0x7a8): undefined reference to `msm_dsi_host_get_display_mode'
-aarch64-linux-gnu-ld: armada-kernel-build/linux-7.2.6/drivers/gpu/drm/panel/panel-raydium-rm692h0.c:212:(.text+0x18cc): undefined reference to `msm_dsi_host_get_display_mode'
-aarch64-linux-gnu-ld: armada-kernel-build/linux-7.2.6/drivers/gpu/drm/panel/panel-raydium-rm692h0.c:212:(.text+0x1cc0): undefined reference to `msm_dsi_host_get_display_mode'
-aarch64-linux-gnu-ld: armada-kernel-build/linux-7.2.6/drivers/gpu/drm/panel/panel-raydium-rm692h0.c:212:(.text+0x1d04): undefined reference to `msm_dsi_host_get_display_mode'
-make[2]: *** [scripts/Makefile.vmlinux:72: vmlinux.unstripped] Error 1
-make[1]: *** [/home/runner/work/_temp/kbuild/linux-7.2.6/Makefile:1381: vmlinux] Error 2
-make: *** [Makefile:248: __sub-make] Error 2
+  ✓ 0720-input-touchscreen-add-nt36532-spi.patch
+  ✓ 0721-input-nt36532-scan-for-the-pen-by-default.patch
+  ✓ 0722-input-nt36532-parent-the-input-devices-to-the-SPI-device.patch
+  ✓ 0730-Bluetooth-btqca-dt-bd-address.patch
+  ✓ 0731-power-sequencing-qcom-wcn-reset-pulse.patch
+  ✓ 0732-wifi-ath12k-wcn7850-workarounds.patch
+  ✓ 0740-ASoC-qcom-common-add-DAI-node-TDM-slot-helpers.patch
+  ✓ 0741-ASoC-qcom-common-distinguish-missing-and-invalid-TDM-slots.patch
+  ✓ 0742-ASoC-qcom-q6apm-lpass-dais-add-TDM-DAI-operations.patch
+  ✓ 0743-ASoC-qcom-audioreach-configure-TDM-sink-endpoint.patch
+  ✓ 0744-ASoC-qcom-q6apm-four-speakers.patch
+  ✓ 0745-ASoC-dt-bindings-qcom-sm8250-add-tb710fu-card.patch
+  ✓ 0746-ASoC-qcom-sc8280xp-add-tb710fu-card.patch
+  ✓ 0227-Bluetooth-qca-add-WCN7861-peripheral-setup.patch
+  ✓ 0228-drm-msm-dpu-qseed-v11-rotation-boundaries.patch
+  ✓ 0229-drm-msm-dpu-program-source-split-order.patch
+  ✓ 0230-drm-msm-dpu-elden-candidate-performance.patch
+  ✓ 0232-drm-msm-dpu-elden-final-atomic-bandwidth.patch
+  ✓ 0234-drm-msm-dpu-qseed-v11-reflected-fetch.patch
+  ✓ 0240-media-camss-unwind-power-and-stream-failures.patch
+  ✓ 0241-media-camss-add-sm8750-csid980-capture.patch
+  ✓ 0242-media-i2c-add-y700-camera-sensors-and-vcm.patch
+  ✓ 0243-regulator-add-wl2868c-camera-pmic.patch
+  ✓ 0244-dt-bindings-sm8750-camera-interconnect-contract.patch
+  ✓ 0245-media-i2c-check-camera-power-cleanup.patch
+  ✓ 0246-clk-qcom-gdsc-unwind-partial-registration.patch
+  ✓ 0247-clk-qcom-sm8750-titan-top-minimum-icc.patch
+  ✓ 0248-regulator-wl2868c-control-output-lifecycle.patch
+  ✓ 0249-leds-qcom-flash-fix-v4l2-release.patch
+  ✓ 0250-clk-qcom-limit-camera-icc-to-elden.patch
+  ✓ 0251-regulator-wl2868c-harden-control-and-output-writes.patch
+  ✓ 0252-regulator-report-consumer-disable-status.patch
+  ✓ 0253-media-fix-y700-camera-power-and-subdev-lifetime.patch
+  ✓ 0254-clk-qcom-retry-idle-gdsc-interconnect-votes.patch
+  ✓ 0255-clk-qcom-gcc-sm8750-retain-usb-power-domains.patch
+Hmm...  Looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
+|# 0800-drm-panel-raydium-rm692h0
+|# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
+|# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
+|# Note 1: MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT (BIT 13) is already added by
+|#         armadaos 0141-drm-panel-add-nt36536-and-dsc-packet-support.patch.
+|# Note 2: the panel driver carries its own prototype and calls
+|#         msm_dsi_host_get_display_mode() from rm692h0_pending_hz(), so dsi_host.c
+|#         only needs the accessor implementation; the original dsi.h prototype and
+|#         the comment-only DSC hunk are dropped (armadaos 0141 rewrites that block).
+|diff --git a/drivers/gpu/drm/msm/dsi/dsi_host.c b/drivers/gpu/drm/msm/dsi/dsi_host.c
+|--- a/drivers/gpu/drm/msm/dsi/dsi_host.c
+|+++ b/drivers/gpu/drm/msm/dsi/dsi_host.c
+--------------------------
+checking file drivers/gpu/drm/msm/dsi/dsi_host.c
+Using Plan A...
+Hunk #1 FAILED at 2573.
+1 out of 1 hunk FAILED
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
+|index 3eac4d0f8..a78d74535 100644
+|--- a/drivers/gpu/drm/panel/Kconfig
+|+++ b/drivers/gpu/drm/panel/Kconfig
+--------------------------
+checking file drivers/gpu/drm/panel/Kconfig
+Using Plan A...
+Hunk #1 succeeded at 890 (offset 130 lines).
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/gpu/drm/panel/Makefile b/drivers/gpu/drm/panel/Makefile
+|index c2c5cf817..eb4838a46 100644
+|--- a/drivers/gpu/drm/panel/Makefile
+|+++ b/drivers/gpu/drm/panel/Makefile
+--------------------------
+checking file drivers/gpu/drm/panel/Makefile
+Using Plan A...
+Hunk #1 succeeded at 87 (offset 11 lines).
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/gpu/drm/panel/panel-raydium-rm692h0.c b/drivers/gpu/drm/panel/panel-raydium-rm692h0.c
+|new file mode 100644
+|index 000000000..912ab9eb2
+|--- /dev/null
+|+++ b/drivers/gpu/drm/panel/panel-raydium-rm692h0.c
+--------------------------
+checking file drivers/gpu/drm/panel/panel-raydium-rm692h0.c
+Using Plan A...
+Hunk #1 succeeded at 1.
+done
+  ✗ 0800-drm-panel-raydium-rm692h0.patch  (preflight failed in /home/runner/work/_temp/kbuild/linux-7.2.6)
+  ✓ 0803-pci-qcom-wcn7850-enumeration.patch
+  ✓ 0804-soc-qcom-pmic-glink-pdr.patch
+  ✓ 0807-net-ipa-cerro-lte.patch
+==> Patches: 340 applied, 1 failed
+ERROR: some patches failed. Look for *.rej files in /home/runner/work/_temp/kbuild/linux-7.2.6 and either:
+  - refresh the patch against 7.2.6
+  - drop it from patches/series (comment out)
+  - try an older KERNEL_VERSION that matches the patch base
 ```
