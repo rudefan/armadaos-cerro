@@ -1,8 +1,3 @@
-# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
-# 0806-input-aw86927-custom-waveform
-# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
-# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
-# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
 diff --git a/drivers/input/misc/aw86927.c b/drivers/input/misc/aw86927.c
 index f53b8f004..784bc5c8d 100644
 --- a/drivers/input/misc/aw86927.c
