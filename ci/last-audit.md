@@ -12,19 +12,54 @@ files: 4
 - `drivers/gpu/drm/panel/panel-raydium-rm692h0.c`
 
 ```
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  Looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/gpu/drm/msm/dsi/dsi_host.c b/drivers/gpu/drm/msm/dsi/dsi_host.c
+|--- a/drivers/gpu/drm/msm/dsi/dsi_host.c
+|+++ b/drivers/gpu/drm/msm/dsi/dsi_host.c
+--------------------------
 checking file drivers/gpu/drm/msm/dsi/dsi_host.c
-(Stripping trailing CRs from patch; use --binary to disable.)
+Using Plan A...
+Hunk #1 succeeded at 3373.
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
+|index 3eac4d0f8..a78d74535 100644
+|--- a/drivers/gpu/drm/panel/Kconfig
+|+++ b/drivers/gpu/drm/panel/Kconfig
+--------------------------
 checking file drivers/gpu/drm/panel/Kconfig
+Using Plan A...
 Hunk #1 succeeded at 890 (offset 130 lines).
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/gpu/drm/panel/Makefile b/drivers/gpu/drm/panel/Makefile
+|index c2c5cf817..eb4838a46 100644
+|--- a/drivers/gpu/drm/panel/Makefile
+|+++ b/drivers/gpu/drm/panel/Makefile
+--------------------------
 checking file drivers/gpu/drm/panel/Makefile
+Using Plan A...
 Hunk #1 succeeded at 87 (offset 11 lines).
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/gpu/drm/panel/panel-raydium-rm692h0.c b/drivers/gpu/drm/panel/panel-raydium-rm692h0.c
+|new file mode 100644
+|index 000000000..912ab9eb2
+|--- /dev/null
+|+++ b/drivers/gpu/drm/panel/panel-raydium-rm692h0.c
+--------------------------
 checking file drivers/gpu/drm/panel/panel-raydium-rm692h0.c
+Using Plan A...
+Hunk #1 succeeded at 1.
+done
 ```
 
-summary: 2 hunks would apply, 0 failed
+summary: 4 hunks would apply, 0 skipped (already applied/reversed), 0 failed
 
 ## 0801-drm-msm-dpu-cmd-teardown.patch
 status in series: deferred
@@ -33,17 +68,42 @@ files: 2
 - `drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c`
 
 ```
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  Looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
+|index 778e231d4..7d3e7c7a8 100644
+|--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
+|+++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
+--------------------------
 checking file drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
+Using Plan A...
 Reversed (or previously applied) patch detected!  Skipping patch.
+Hunk #1 ignored at 133.
+Hunk #2 ignored at 182.
+Hunk #3 ignored at 1157.
+Hunk #4 ignored at 1190.
+Hunk #5 ignored at 2178.
+Hunk #6 ignored at 2324.
 6 out of 6 hunks ignored
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c
+|index 45079ee59..111f9dd5e 100644
+|--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c
+|+++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c
+--------------------------
 checking file drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c
+Using Plan A...
 Reversed (or previously applied) patch detected!  Skipping patch.
+Hunk #1 ignored at 538.
+Hunk #2 ignored at 566.
 2 out of 2 hunks ignored
+done
 ```
 
-summary: 0 hunks would apply, 0 failed
+summary: 0 hunks would apply, 8 skipped (already applied/reversed), 0 failed
 
 ## 0802-drm-msm-dp-display.patch
 status in series: deferred
@@ -51,12 +111,21 @@ files: 1
 - `drivers/gpu/drm/msm/dp/dp_display.c`
 
 ```
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  Looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/gpu/drm/msm/dp/dp_display.c b/drivers/gpu/drm/msm/dp/dp_display.c
+|index dc6f33809..6f8f36713 100644
+|--- a/drivers/gpu/drm/msm/dp/dp_display.c
+|+++ b/drivers/gpu/drm/msm/dp/dp_display.c
+--------------------------
 checking file drivers/gpu/drm/msm/dp/dp_display.c
+Using Plan A...
 Hunk #1 FAILED at 696.
 Hunk #2 FAILED at 709.
 Hunk #3 succeeded at 762 (offset 40 lines).
 2 out of 3 hunks FAILED
+done
 ```
 
 ### failing hunks, current file context
@@ -185,7 +254,7 @@ hunk #2 in `drivers/gpu/drm/msm/dp/dp_display.c`:
        798  }
 ```
 
-summary: 1 hunks would apply, 2 failed
+summary: 1 hunks would apply, 0 skipped (already applied/reversed), 2 failed
 
 ## 0803-pci-qcom-wcn7850-enumeration.patch
 status in series: ACTIVE
@@ -195,17 +264,45 @@ files: 3
 - `drivers/net/wireless/ath/ath12k/Kconfig`
 
 ```
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  Looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/pci/controller/dwc/pcie-qcom.c b/drivers/pci/controller/dwc/pcie-qcom.c
+|index d8eb52857..55cd914a1 100644
+|--- a/drivers/pci/controller/dwc/pcie-qcom.c
+|+++ b/drivers/pci/controller/dwc/pcie-qcom.c
+--------------------------
 checking file drivers/pci/controller/dwc/pcie-qcom.c
+Using Plan A...
+Hunk #1 succeeded at 116.
 Hunk #2 succeeded at 673 (offset 2 lines).
 Hunk #3 succeeded at 1448 (offset 2 lines).
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/pci/pwrctrl/Kconfig b/drivers/pci/pwrctrl/Kconfig
+|index 9eec767cd..ecfd49993 100644
+|--- a/drivers/pci/pwrctrl/Kconfig
+|+++ b/drivers/pci/pwrctrl/Kconfig
+--------------------------
 checking file drivers/pci/pwrctrl/Kconfig
-(Stripping trailing CRs from patch; use --binary to disable.)
+Using Plan A...
+Hunk #1 succeeded at 7.
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/net/wireless/ath/ath12k/Kconfig b/drivers/net/wireless/ath/ath12k/Kconfig
+|index 4a2b240f9..e90f4b58b 100644
+|--- a/drivers/net/wireless/ath/ath12k/Kconfig
+|+++ b/drivers/net/wireless/ath/ath12k/Kconfig
+--------------------------
 checking file drivers/net/wireless/ath/ath12k/Kconfig
+Using Plan A...
+Hunk #1 succeeded at 6.
+done
 ```
 
-summary: 2 hunks would apply, 0 failed
+summary: 5 hunks would apply, 0 skipped (already applied/reversed), 0 failed
 
 ## 0804-soc-qcom-pmic-glink-pdr.patch
 status in series: ACTIVE
@@ -213,11 +310,22 @@ files: 1
 - `drivers/soc/qcom/pmic_glink.c`
 
 ```
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  Looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/soc/qcom/pmic_glink.c b/drivers/soc/qcom/pmic_glink.c
+|index 304226157..5004faa25 100644
+|--- a/drivers/soc/qcom/pmic_glink.c
+|+++ b/drivers/soc/qcom/pmic_glink.c
+--------------------------
 checking file drivers/soc/qcom/pmic_glink.c
+Using Plan A...
+Hunk #1 succeeded at 281.
+Hunk #2 succeeded at 394.
+done
 ```
 
-summary: 0 hunks would apply, 0 failed
+summary: 2 hunks would apply, 0 skipped (already applied/reversed), 0 failed
 
 ## 0805-power-supply-qcom-battmgr.patch
 status in series: deferred
@@ -225,8 +333,16 @@ files: 1
 - `drivers/power/supply/qcom_battmgr.c`
 
 ```
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  Looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
+|index 490137a23..03d9a7acc 100644
+|--- a/drivers/power/supply/qcom_battmgr.c
+|+++ b/drivers/power/supply/qcom_battmgr.c
+--------------------------
 checking file drivers/power/supply/qcom_battmgr.c
+Using Plan A...
 Hunk #1 succeeded at 998 (offset 24 lines).
 Hunk #2 succeeded at 1149 (offset 85 lines).
 Hunk #3 succeeded at 1192 (offset 85 lines).
@@ -235,6 +351,7 @@ Hunk #5 succeeded at 1710 (offset 124 lines).
 Hunk #6 FAILED at 1646.
 Hunk #7 succeeded at 1819 (offset 131 lines).
 1 out of 7 hunks FAILED
+done
 ```
 
 ### failing hunks, current file context
@@ -272,7 +389,7 @@ hunk #6 in `drivers/power/supply/qcom_battmgr.c`:
       1755  {
 ```
 
-summary: 6 hunks would apply, 1 failed
+summary: 6 hunks would apply, 0 skipped (already applied/reversed), 1 failed
 
 ## 0806-input-aw86927-custom-waveform.patch
 status in series: deferred
@@ -280,8 +397,16 @@ files: 1
 - `drivers/input/misc/aw86927.c`
 
 ```
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  Looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/input/misc/aw86927.c b/drivers/input/misc/aw86927.c
+|index f53b8f004..784bc5c8d 100644
+|--- a/drivers/input/misc/aw86927.c
+|+++ b/drivers/input/misc/aw86927.c
+--------------------------
 checking file drivers/input/misc/aw86927.c
+Using Plan A...
 Hunk #1 succeeded at 18 (offset 1 line).
 Hunk #2 succeeded at 186 (offset 10 lines).
 Hunk #3 FAILED at 204.
@@ -294,6 +419,7 @@ Hunk #9 FAILED at 438.
 Hunk #10 succeeded at 705 (offset 47 lines).
 Hunk #11 succeeded at 900 (offset 61 lines).
 5 out of 11 hunks FAILED
+done
 ```
 
 ### failing hunks, current file context
@@ -550,7 +676,7 @@ hunk #9 in `drivers/input/misc/aw86927.c`:
        206  	struct gpio_desc *reset_gpio;
 ```
 
-summary: 6 hunks would apply, 5 failed
+summary: 6 hunks would apply, 0 skipped (already applied/reversed), 5 failed
 
 ## 0807-net-ipa-cerro-lte.patch
 status in series: ACTIVE
@@ -562,19 +688,67 @@ files: 5
 - `drivers/net/ipa/ipa_qmi.c`
 
 ```
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  Looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/net/ipa/data/ipa_data-v5.5.c b/drivers/net/ipa/data/ipa_data-v5.5.c
+|index 741ae21d9..43a9eba64 100644
+|--- a/drivers/net/ipa/data/ipa_data-v5.5.c
+|+++ b/drivers/net/ipa/data/ipa_data-v5.5.c
+--------------------------
 checking file drivers/net/ipa/data/ipa_data-v5.5.c
-(Stripping trailing CRs from patch; use --binary to disable.)
+Using Plan A...
+Hunk #1 succeeded at 135.
+Hunk #2 succeeded at 171.
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/net/ipa/ipa_endpoint.c b/drivers/net/ipa/ipa_endpoint.c
+|index 0bd9b9fbb..34c1d1946 100644
+|--- a/drivers/net/ipa/ipa_endpoint.c
+|+++ b/drivers/net/ipa/ipa_endpoint.c
+--------------------------
 checking file drivers/net/ipa/ipa_endpoint.c
-(Stripping trailing CRs from patch; use --binary to disable.)
+Using Plan A...
+Hunk #1 succeeded at 521.
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/net/ipa/ipa_endpoint.h b/drivers/net/ipa/ipa_endpoint.h
+|index e7d8ae6c6..637c51c03 100644
+|--- a/drivers/net/ipa/ipa_endpoint.h
+|+++ b/drivers/net/ipa/ipa_endpoint.h
+--------------------------
 checking file drivers/net/ipa/ipa_endpoint.h
-(Stripping trailing CRs from patch; use --binary to disable.)
+Using Plan A...
+Hunk #1 succeeded at 204.
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/net/ipa/ipa_modem.c b/drivers/net/ipa/ipa_modem.c
+|index 9b136f6b8..333a1a837 100644
+|--- a/drivers/net/ipa/ipa_modem.c
+|+++ b/drivers/net/ipa/ipa_modem.c
+--------------------------
 checking file drivers/net/ipa/ipa_modem.c
-(Stripping trailing CRs from patch; use --binary to disable.)
+Using Plan A...
+Hunk #1 succeeded at 98.
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
+|index d771f3a71..9082cd4c5 100644
+|--- a/drivers/net/ipa/ipa_qmi.c
+|+++ b/drivers/net/ipa/ipa_qmi.c
+--------------------------
 checking file drivers/net/ipa/ipa_qmi.c
+Using Plan A...
+Hunk #1 succeeded at 380.
+Hunk #2 succeeded at 390.
+done
 ```
 
-summary: 0 hunks would apply, 0 failed
+summary: 7 hunks would apply, 0 skipped (already applied/reversed), 0 failed
 
 ## 0808-media-camss-cphy.patch
 status in series: deferred
@@ -590,17 +764,67 @@ files: 9
 - `drivers/media/platform/qcom/camss/camss.h`
 
 ```
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  Looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/media/platform/qcom/camss/camss-csid-gen2.c b/drivers/media/platform/qcom/camss/camss-csid-gen2.c
+|index eadcb2f7e..a5b406cc8 100644
+|--- a/drivers/media/platform/qcom/camss/camss-csid-gen2.c
+|+++ b/drivers/media/platform/qcom/camss/camss-csid-gen2.c
+--------------------------
 checking file drivers/media/platform/qcom/camss/camss-csid-gen2.c
-(Stripping trailing CRs from patch; use --binary to disable.)
+Using Plan A...
+Hunk #1 succeeded at 183.
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/media/platform/qcom/camss/camss-csid-gen3.c b/drivers/media/platform/qcom/camss/camss-csid-gen3.c
+|index 0fdbf75fb..85d77b90b 100644
+|--- a/drivers/media/platform/qcom/camss/camss-csid-gen3.c
+|+++ b/drivers/media/platform/qcom/camss/camss-csid-gen3.c
+--------------------------
 checking file drivers/media/platform/qcom/camss/camss-csid-gen3.c
-(Stripping trailing CRs from patch; use --binary to disable.)
+Using Plan A...
+Hunk #1 succeeded at 66.
+Hunk #2 succeeded at 117.
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/media/platform/qcom/camss/camss-csid.c b/drivers/media/platform/qcom/camss/camss-csid.c
+|index 48459b46a..353703a8d 100644
+|--- a/drivers/media/platform/qcom/camss/camss-csid.c
+|+++ b/drivers/media/platform/qcom/camss/camss-csid.c
+--------------------------
 checking file drivers/media/platform/qcom/camss/camss-csid.c
+Using Plan A...
+Hunk #1 succeeded at 547.
 Hunk #2 succeeded at 1286 (offset -5 lines).
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/media/platform/qcom/camss/camss-csid.h b/drivers/media/platform/qcom/camss/camss-csid.h
+|index 5296b10f6..e65590b0d 100644
+|--- a/drivers/media/platform/qcom/camss/camss-csid.h
+|+++ b/drivers/media/platform/qcom/camss/camss-csid.h
+--------------------------
 checking file drivers/media/platform/qcom/camss/camss-csid.h
-(Stripping trailing CRs from patch; use --binary to disable.)
+Using Plan A...
+Hunk #1 succeeded at 44.
+Hunk #2 succeeded at 75.
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c b/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
+|index dac8d2ecf..0632095f7 100644
+|--- a/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
+|+++ b/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
+--------------------------
 checking file drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
+Using Plan A...
+Hunk #1 succeeded at 14.
+Hunk #2 succeeded at 50.
+Hunk #3 succeeded at 153.
+Hunk #4 succeeded at 228.
 Hunk #5 succeeded at 1275 (offset 117 lines).
 Hunk #6 succeeded at 1403 (offset 117 lines).
 Hunk #7 succeeded at 1423 (offset 117 lines).
@@ -608,19 +832,56 @@ Hunk #8 succeeded at 1478 (offset 118 lines).
 Hunk #9 succeeded at 1591 (offset 118 lines).
 Hunk #10 FAILED at 1514.
 1 out of 10 hunks FAILED
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/media/platform/qcom/camss/camss-csiphy.c b/drivers/media/platform/qcom/camss/camss-csiphy.c
+|index 539ac4888..85c9174b9 100644
+|--- a/drivers/media/platform/qcom/camss/camss-csiphy.c
+|+++ b/drivers/media/platform/qcom/camss/camss-csiphy.c
+--------------------------
 checking file drivers/media/platform/qcom/camss/camss-csiphy.c
-(Stripping trailing CRs from patch; use --binary to disable.)
+Using Plan A...
+Hunk #1 succeeded at 145.
+Hunk #2 succeeded at 154.
+Hunk #3 succeeded at 285.
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/media/platform/qcom/camss/camss-csiphy.h b/drivers/media/platform/qcom/camss/camss-csiphy.h
+|index 9d9657b82..2ebb307be 100644
+|--- a/drivers/media/platform/qcom/camss/camss-csiphy.h
+|+++ b/drivers/media/platform/qcom/camss/camss-csiphy.h
+--------------------------
 checking file drivers/media/platform/qcom/camss/camss-csiphy.h
-(Stripping trailing CRs from patch; use --binary to disable.)
+Using Plan A...
+Hunk #1 succeeded at 30.
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/media/platform/qcom/camss/camss.c b/drivers/media/platform/qcom/camss/camss.c
+|index 2123f6388..bd9792274 100644
+|--- a/drivers/media/platform/qcom/camss/camss.c
+|+++ b/drivers/media/platform/qcom/camss/camss.c
+--------------------------
 checking file drivers/media/platform/qcom/camss/camss.c
+Using Plan A...
 Hunk #1 succeeded at 4971 (offset 343 lines).
 Hunk #2 succeeded at 4979 (offset 343 lines).
 Hunk #3 succeeded at 5103 (offset 343 lines).
 Hunk #4 succeeded at 5112 (offset 343 lines).
-(Stripping trailing CRs from patch; use --binary to disable.)
+Hmm...  The next patch looks like a unified diff to me...
+The text leading up to this was:
+--------------------------
+|diff --git a/drivers/media/platform/qcom/camss/camss.h b/drivers/media/platform/qcom/camss/camss.h
+|index 93d691c8a..15b6cdc5d 100644
+|--- a/drivers/media/platform/qcom/camss/camss.h
+|+++ b/drivers/media/platform/qcom/camss/camss.h
+--------------------------
 checking file drivers/media/platform/qcom/camss/camss.h
+Using Plan A...
 Hunk #1 succeeded at 170 (offset 1 line).
+done
 ```
 
 ### failing hunks, current file context
@@ -658,4 +919,4 @@ hunk #10 in `drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c`:
       1344  		regs->lane_regs = &lane_regs_qcm2290[0];
 ```
 
-summary: 11 hunks would apply, 1 failed
+summary: 25 hunks would apply, 0 skipped (already applied/reversed), 1 failed
