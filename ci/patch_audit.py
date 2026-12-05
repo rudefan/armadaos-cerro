@@ -112,7 +112,7 @@ def main() -> int:
         report.append("")
         report.append("```")
         proc = subprocess.run(
-            ["patch", "-p1", "--dry-run", "--forward", "-F0", "-i", str(patch)],
+            ["patch", "-p1", "--dry-run", "--verbose", "--forward", "-F0", "-i", str(patch)],
             cwd=tree,
             capture_output=True,
             text=True,
@@ -141,13 +141,14 @@ def main() -> int:
                     report.append("```")
                     report.append("")
         proc_all = subprocess.run(
-            ["patch", "-p1", "--dry-run", "--forward", "-F0", "-i", str(patch)],
+            ["patch", "-p1", "--dry-run", "--verbose", "--forward", "-F0", "-i", str(patch)],
             cwd=tree,
             capture_output=True,
             text=True,
         )
-        applied = len(re.findall(r"Hunk #\d+ succeeded", proc_all.stdout))
-        report.append(f"summary: {applied} hunks would apply, {len(failed)} failed")
+        applied = len(re.findall(r"Hunk #\d+ (?:succeeded|merged)", proc_all.stdout))
+        skipped = len(re.findall(r"Hunk #\d+ ignored", proc_all.stdout))
+        report.append(f"summary: {applied} hunks would apply, {skipped} skipped (already applied/reversed), {len(failed)} failed")
         report.append("")
 
     out_path.write_text("\n".join(report), encoding="utf-8")
