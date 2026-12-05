@@ -1,4 +1,4 @@
-﻿# Nubia Z60 Ultra（cerro / NX721J，SM8650）内核 delta
+# Nubia Z60 Ultra（cerro / NX721J，SM8650）内核 delta
 
 从 [ycrrongos/SM8650-mainline_linux-cerro](https://github.com/ycrrongos/SM8650-mainline_linux-cerro)
 的 `kernel/cerro.patch`（基线 linux **v7.2-rc5**）按子系统拆出来的 9 段，目标是
@@ -10,22 +10,48 @@ armadaos 那批**碰到本目录文件**的补丁，然后逐段 `patch -p1 --fo
 结果见 `ci/last-audit.md`（每段都有失败 hunk 的原文 + 当前树里的上下文）。
 
 ```
-0800  drm/panel   RM692H0 (ZTE BF068) 面板驱动 + DSI 标志位   P0  4/4 干净
+0800  drm/panel   RM692H0 (ZTE BF068) 面板驱动 + DSI 标志位   P0  4/4 干净，已启用
 0801  drm/msm     DPU cmd-mode 收尾                           --  **已删除**：8/8 都是 already applied
-0802  drm/msm     DP display                                  P2  2/3 失败，待重做（只影响 USB-C DP 输出）
-0803  pci         pcie-qcom WCN7850 枚举 + ath12k Kconfig      P1  5/5 干净
-0804  soc         pmic_glink 去掉 PDR 等待                     P1  2/2 干净
-0805  power       qcom_battmgr 单位/限流修正                   P1  删掉 hunk 6 后 6/6 干净
-0806  input       aw86927 自定义波形                           P2  5/11 失败，armadaos 已重构该驱动，待决定
-0807  net/ipa     cerro LTE 数据通路                           P2  7/7 干净
-0808  media       camss C-PHY                                  P3  1/10 失败（相机，最后做）
+0802  drm/msm     DP display                                  --  **已删除**：armadaos 已含等价修复
+0803  pci         pcie-qcom WCN7850 枚举 + ath12k Kconfig      P1  5/5 干净，已启用
+0804  soc         pmic_glink 去掉 PDR 等待                     P1  2/2 干净，已启用
+0805  power       qcom_battmgr 单位/限流修正                   P1  删掉 hunk 6 后 6/6 干净，已启用
+0806  input       aw86927 自定义波形                           P2  需按 aw8693x 新 API 重写，未启用
+0807  net/ipa     cerro LTE 数据通路                           P2  7/7 干净，已启用
+0808  media       camss C-PHY                                  P3  26/26 干净（已 rebase），未启用
 ```
 
-0801 被删的理由：它 8 个 hunk 全部报 "reversed or previously applied"，说明 armadaos
-自己的 DPU 补丁已经包含同样的清扫逻辑，再留一段只会让 `build-kernel.sh` 的强校验失败。
-0805 的 hunk 6 只是给 `qcom_battmgr_of_variants[]` 加一条 `qcom,sm8650-pmic-glink`，
-而 cerro 的 DTS 里该节点同时列了 `qcom,sm8550-pmic-glink` 作为 fallback，驱动表本来就有
-sm8550 条目 —— 这条不是必需的，删掉后其余 6 个 hunk（单位、限流、SET 分支）全部干净。
+启用的是前 5 段：`patches/series` 里只列 0800/0803/0804/0805/0807，构建时 341 → 346 条补丁。
+
+**0801 删除**：8 个 hunk 全部报 "reversed or previously applied"，armadaos 自己的 DPU 补丁
+已经包含同样的清扫逻辑，留着只会让 `build-kernel.sh` 的强校验失败。
+
+**0802 删除**：armadaos 的 `msm_dp_bridge_mode_valid()` 已经实现了我们要做的事
+（`is_yuv_420`、`MODE_NO_420`、`wide_bus_supported` 对半分频）。唯一剩下的差异是
+"YUV420 用独立的 link clock"，属于 DP 输出的正确性微调，M0–M3 用不到，记在这里：
+```c
+u32 link_pclk_khz = mode->clock;
+/* ... */
+if (is_yuv_420)
+	link_pclk_khz /= 2;
+mode_bpp = msm_dp_panel_get_mode_bpp(panel, mode_bpp, link_pclk_khz);
+mode_rate_khz = link_pclk_khz * mode_bpp;
+```
+将来做 USB-C DP 输出时，作为单 hunk 补丁往上提。
+
+**0805 的 hunk 6 删除**：它只是给 `qcom_battmgr_of_variants[]` 加一条
+`qcom,sm8650-pmic-glink`，而 cerro 的 DTS 里该节点同时列了 `qcom,sm8550-pmic-glink`
+作为 fallback，驱动表本来就有 sm8550 条目 —— 不是必需的。其余 6 个 hunk（单位、限流、
+SET 分支）全部干净。
+
+**0806 未启用**：armadaos 把 `aw86927.c` 重构成了 aw8693x 通用驱动
+（`aw86927_play_sine(haptics, level)` 多了 level、新增 `aw86927_play_mode`），
+我们的自定义波形（`FF_CUSTOM`、720 样本、`write_wave/load_wave/play_ram` 约 150 行）
+是基于 v7.2.6 原版写的，需要按新 API 重写，不是挪行号能解决的。
+
+**0808 未启用**：第 10 个 hunk（给 `lane_regs_sdm845[]` 加一行注释）已按 armadaos 树的
+真实行号重做（`@@ -144,7 +144,8 @@`），现在 26/26 全干净；但相机还需要 DTS 里的
+camss 节点与实测，M0–M3 不碰，先留在 series 注释里。
 
 ## 0800 为什么是自包含的（核对记录）
 
