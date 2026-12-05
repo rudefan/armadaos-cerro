@@ -39,11 +39,12 @@ jobs:
           set -euo pipefail
           arm="$RUNNER_TEMP/armadaos"
           cd "$arm"
+          series="$arm/packages/kernel/patches/series"
           while read -r name; do
             case "$name" in ''|'#'*) continue ;; esac
             echo "== $name"
-            patch -p1 --forward -F0 -i "patches/$name" || true
-          done < patches/series
+            patch -p1 --forward -F0 -i "$arm/packages/kernel/patches/$name" || true
+          done < "$series"
           rm -f ./*.rej packages/kernel/*.rej 2>/dev/null || true
           find . -name '*.rej' -print -delete || true
 
