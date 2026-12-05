@@ -66,7 +66,7 @@ jobs:
           python3 ci/audit_prepare.py \
             "$RUNNER_TEMP/armadaos" \
             "$RUNNER_TEMP/src/linux-${KERNEL_VERSION}" \
-            patches
+            patches | tee "$RUNNER_TEMP/prepare.log"
 
       - name: Audit cerro patches
         run: |
@@ -74,6 +74,14 @@ jobs:
           python3 ci/patch_audit.py patches \
             "$RUNNER_TEMP/src/linux-${KERNEL_VERSION}" \
             "$RUNNER_TEMP/patch-audit.md"
+          {
+            echo
+            echo "## armadaos replay log"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/prepare.log"
+            echo '```'
+          } >> "$RUNNER_TEMP/patch-audit.md"
 
       - name: Publish audit report
         if: always()
