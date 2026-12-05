@@ -1,0 +1,107 @@
+name: patch-audit
+
+# Re-check the deferred cerro patches against the armadaos tree we actually
+# build from. This needs no hardware: it reports, per patch, which hunks would
+# still apply, and for the rest prints the current file region where the hunk
+# used to belong, so the hunk can be rebuilt by hand.
+
+on:
+  workflow_dispatch:
+    inputs:
+      armadaos_ref:
+        description: "armadaos commit (defaults to the pin build-kernel.yml uses)"
+        default: "06d4485ca6470c15eedc0becd9bb14fb3a7e7062"
+
+permissions:
+  contents: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch armadaos-freedom
+        run: |
+          set -euo pipefail
+          git clone -q https://github.com/ArmadaOS-Freedom/armadaos-freedom "$RUNNER_TEMP/armadaos"
+          cd "$RUNNER_TEMP/armadaos"
+          git checkout -q "${{ inputs.armadaos_ref }}"
+          git rev-parse --short HEAD | sed 's/^/armadaos HEAD /'
+
+      - name: Install the cerro delta
+        run: |
+          set -euo pipefail
+          bash ./apply-delta.sh "$RUNNER_TEMP/armadaos"
+
+      - name: Apply the patches that are live in series
+        run: |
+          set -euo pipefail
+          arm="$RUNNER_TEMP/armadaos"
+          cd "$arm"
+          while read -r name; do
+            case "$name" in ''|'#'*) continue ;; esac
+            echo "== $name"
+            patch -p1 --forward -F0 -i "patches/$name" || true
+          done < patches/series
+          rm -f ./*.rej packages/kernel/*.rej 2>/dev/null || true
+          find . -name '*.rej' -print -delete || true
+
+      - name: Audit deferred patches
+        run: |
+          set -euo pipefail
+          python3 ci/patch_audit.py patches "$RUNNER_TEMP/armadaos" "$RUNNER_TEMP/patch-audit.md"
+
+      - name: Probe upstream-equivalent fixes
+        run: |
+          set -euo pipefail
+          arm="$RUNNER_TEMP/armadaos"
+          {
+            echo "## symbol probes"
+            echo
+            echo '```'
+            echo "== aw86927 FF_CUSTOM (0806)"
+            grep -n 'FF_CUSTOM\|aw86927_haptic_play_custom\|custom_waveform' \
+              "$arm/drivers/input/misc/aw86927.c" | head -20 || echo "(none)"
+            echo
+            echo "== qcom_battmgr charge unit / current limit (0805)"
+            grep -n 'CHARGE_FULL\|INPUT_CURRENT_LIMIT\|POWER_SUPPLY_PROP_CHARGE_FULL' \
+              "$arm/drivers/power/supply/qcom_battmgr.c" | head -20 || echo "(none)"
+            echo
+            echo "== dpu cmd encoder teardown (0801)"
+            grep -n 'blendstage\|helper_phys_cleanup\|dpu_encoder_helper_phys_cleanup' \
+              "$arm/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c" \
+              "$arm/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c" | head -20 || echo "(none)"
+            echo
+            echo "== dp_display disconnect handling (0802)"
+            grep -n 'ST_DISCONNECTED\|drm_kms_helper_hotplug_event' \
+              "$arm/drivers/gpu/drm/msm/dp/dp_display.c" | head -20 || echo "(none)"
+            echo
+            echo "== camss cphy settle (0808)"
+            grep -n 'settle\|lane_regs' "$arm/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c" \
+              | head -20 || echo "(none)"
+            echo '```'
+          } >> "$RUNNER_TEMP/patch-audit.md"
+          cat "$RUNNER_TEMP/patch-audit.md" | tail -60
+
+      - name: Publish audit report
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/patch-audit.md" "ci/last-audit.md" 2>/dev/null || true
+          git config user.name "cerro ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add ci/last-audit.md
+          if git diff --cached --quiet; then
+            echo "no change"
+          else
+            git commit -q -m "ci: patch audit $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push -q origin HEAD:main || echo "push failed (non-fatal)"
+          fi
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: patch-audit
+          path: ${{ runner.temp }}/patch-audit.md
+          retention-days: 14
