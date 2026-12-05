@@ -16,7 +16,16 @@ cat /usr/lib/armada/devices/nubia-cerro.conf
 grep -x sm8650-nubia-cerro /usr/lib/armada/supported-dtbs
 
 echo "== device-env resolution"
-/usr/libexec/armada/device-env | grep -E 'ARMADA_(DEVICE_ID|SOC_CLASS|LITTLE_CORES|BIG_CORES)'
+# There is no device tree inside the container, so feed device-env a synthetic
+# one built from the cerro DT compatible strings it is supposed to match.
+dt="$(mktemp -d)"
+printf 'Nubia Z60 Ultra\0' >"$dt/model"
+printf 'nubia,cerro\0qcom,sm8650\0' >"$dt/compatible"
+printf 's2idle [deep]\n' >"$dt/mem_sleep"
+ARMADA_DT_ROOT="$dt" ARMADA_MEM_SLEEP_PATH="$dt/mem_sleep" \
+  /usr/libexec/armada/device-env |
+  grep -E 'ARMADA_(DEVICE_ID|SOC_CLASS|LITTLE_CORES|BIG_CORES|SUSPEND_MODE)'
+rm -rf "$dt"
 
 echo "== modules"
 modinfo -k 7.2.6 -F filename aw86927 | head -1
