@@ -83,29 +83,29 @@ jobs:
           cp out/bootaa64.efi esp/EFI/BOOT/BOOTAA64.EFI
 
           cat >esp/loader/loader.conf <<'EOF'
-default cerro
-timeout 5
-# BootMenu chainloads \EFI\linux\bootaa64.efi first, so keep the countdown short
-EOF
+          default cerro
+          timeout 5
+          # BootMenu chainloads \EFI\linux\bootaa64.efi first, so keep the countdown short
+          EOF
 
           # M0 entry: stop in the initramfs and give a shell, because there is no
           # ArmadaOS root yet. dmesg + /sys/class/drm tell us if the panel is up.
           cat >esp/loader/entries/cerro.conf <<'EOF'
-title   Nubia Z60 Ultra (cerro) - bring-up shell
-linux   /EFI/linux/Image
-devicetree /EFI/linux/sm8650-nubia-cerro.dtb
-initrd  /EFI/linux/initramfs.img
-options rd.break=pre-mount rd.shell console=tty0 loglevel=7 clk_ignore_unused pd_ignore_unused regulator_ignore_unused
-EOF
+          title   Nubia Z60 Ultra (cerro) - bring-up shell
+          linux   /EFI/linux/Image
+          devicetree /EFI/linux/sm8650-nubia-cerro.dtb
+          initrd  /EFI/linux/initramfs.img
+          options rd.break=pre-mount rd.shell console=tty0 loglevel=7 clk_ignore_unused pd_ignore_unused regulator_ignore_unused
+          EOF
 
           # M0.5 entry: if a root fs exists later (bootc install), boot normally.
           cat >esp/loader/entries/cerro-root.conf <<'EOF'
-title   Nubia Z60 Ultra (cerro) - installed system
-linux   /EFI/linux/Image
-devicetree /EFI/linux/sm8650-nubia-cerro.dtb
-initrd  /EFI/linux/initramfs.img
-options console=tty0 loglevel=7 clk_ignore_unused pd_ignore_unused regulator_ignore_unused
-EOF
+          title   Nubia Z60 Ultra (cerro) - installed system
+          linux   /EFI/linux/Image
+          devicetree /EFI/linux/sm8650-nubia-cerro.dtb
+          initrd  /EFI/linux/initramfs.img
+          options console=tty0 loglevel=7 clk_ignore_unused pd_ignore_unused regulator_ignore_unused
+          EOF
 
           ls -lR esp
           ( cd esp && find . -type f -exec sha256sum {} + | sort -k2 ) > SHA256SUMS
