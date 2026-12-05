@@ -18,7 +18,7 @@ armadaos 那批**碰到本目录文件**的补丁，然后逐段 `patch -p1 --fo
 0805  power       qcom_battmgr 单位/限流修正                   P1  删掉 hunk 6 后 6/6 干净，已启用
 0806  input       aw86927 自定义波形                           P2  需按 aw8693x 新 API 重写，未启用
 0807  net/ipa     cerro LTE 数据通路                           P2  7/7 干净，已启用
-0808  media       camss C-PHY                                  P3  26/26 干净（已 rebase），未启用
+0808  media       camss C-PHY                                  P3  24/25 干净，未启用
 ```
 
 启用的是前 5 段：`patches/series` 里只列 0800/0803/0804/0805/0807，构建时 341 → 346 条补丁。
@@ -49,9 +49,10 @@ SET 分支）全部干净。
 我们的自定义波形（`FF_CUSTOM`、720 样本、`write_wave/load_wave/play_ram` 约 150 行）
 是基于 v7.2.6 原版写的，需要按新 API 重写，不是挪行号能解决的。
 
-**0808 未启用**：第 10 个 hunk（给 `lane_regs_sdm845[]` 加一行注释）已按 armadaos 树的
-真实行号重做（`@@ -144,7 +144,8 @@`），现在 26/26 全干净；但相机还需要 DTS 里的
-camss 节点与实测，M0–M3 不碰，先留在 series 注释里。
+**0808 未启用**：删掉了只加一行注释的 hunk（纯噪音）；`camss-csiphy-3ph-1-0.c` 现在
+9 个 hunk 里 8 个干净（剩 `csiphy_init` 那段 53→16 行的大改，armadaos 树里该函数已被
+别的补丁动过），其余文件全中 → 24/25。相机还要 DTS 的 camss 节点与实测，M0–M3 不碰，
+等真正做相机时再对齐那一个 hunk。
 
 ## 0800 为什么是自包含的（核对记录）
 
