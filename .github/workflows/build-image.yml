@@ -93,8 +93,12 @@ jobs:
           for candidate in $(gh api \
               "repos/${GITHUB_REPOSITORY}/actions/workflows/build-kernel.yml/runs?status=success&branch=main&per_page=20" \
               --jq '.workflow_runs[].id'); do
-            if gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${candidate}/artifacts" \
-                 --jq '.artifacts[].name' | grep -qx 'armada-kernel-cerro'; then
+            # checks-mode runs still upload build.log under this name; the
+            # tarball is tens of MB, so require a real payload.
+            size=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${candidate}/artifacts" \
+              --jq '[.artifacts[] | select(.name=="armada-kernel-cerro") | .size_in_bytes] | max // 0')
+            if [ "${size:-0}" -gt 5000000 ]; then
+              echo "run ${candidate}: artifact ${size} bytes"
               run_id="${candidate}"
               break
             fi
