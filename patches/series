@@ -3,13 +3,16 @@
 0804-soc-qcom-pmic-glink-pdr.patch
 0805-power-supply-qcom-battmgr.patch
 0807-net-ipa-cerro-lte.patch
-# --- stage 2: still to be rebased onto the armadaos 7.2.6 tree ---
-# audit (ci/last-audit.md, 2026-12-05) against armadaos 06d4485 + 341 patches:
-#   0802 dp_display.c  - 2/3 hunks fail; DP output is out of M0/M1 scope
-#   0806 aw86927.c     - 5/11 hunks fail; armadaos rebuilt the driver for aw8693x,
-#                        our custom-waveform addition has to be rewritten
-#   0808 camss csiphy  - 1/10 hunks fail; camera is out of M0/M1 scope
+
+# --- stage 2: not enabled yet (audit 2026-12-05, armadaos 06d4485 + 341 patches) ---
 # 0801 was deleted: all 8 hunks were already present in armadaos.
-#0802-drm-msm-dp-display.patch
+# 0802 was deleted: armadaos already carries the equivalent dp_display.c fix
+#      (is_yuv_420 / MODE_NO_420 / wide_bus_supported). The only delta left was
+#      "use a separate link clock for YUV420" - a DP-only refinement, out of scope.
+# 0808 applies cleanly after the hunk-10 rebase, but camera needs DTS work and
+#      testing that M0-M3 do not, so it stays off until then.
+# 0806 must be rewritten: armadaos reworked aw86927.c for aw8693x (play_sine now
+#      takes a level, play_mode was added), our custom-waveform code is a feature
+#      addition on top of that API, not a line-number shift.
 #0806-input-aw86927-custom-waveform.patch
 #0808-media-camss-cphy.patch
