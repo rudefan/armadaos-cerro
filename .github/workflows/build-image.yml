@@ -161,7 +161,7 @@ jobs:
                   /usr/lib/modules/7.2.6/dtb/qcom/sm8650-nubia-cerro.dtb
             cat /usr/lib/armada/devices/nubia-cerro.conf
             grep -x sm8650-nubia-cerro /usr/lib/armada/supported-dtbs
-            modinfo -F filename aw86927 | head -1
+            modinfo -k 7.2.6 -F filename aw86927 | head -1
             lsinitrd /usr/lib/modules/7.2.6/initramfs.img | grep -c .
             stat -c '%s %n' /usr/lib/firmware/updates/qcom/sm8650/SM8650-CERRO-tplg.bin
             ls -l /usr/share/alsa/ucm2/Qualcomm/sm8650/CERRO/
