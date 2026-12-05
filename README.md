@@ -42,7 +42,7 @@
 ## 状态：镜像已构建并推送（2026-12-05）
 
 - CI：[build-image #4](https://github.com/rudefan/armadaos-cerro/actions/runs/47457877151) ✅ 全绿（约 7 分钟）
-- 产物：`ghcr.io/rudefan/armadaos-cerro:testing`，digest `sha256:bf2d292ffe711ff3ca9dc162deccb96ef50d15da688b7f8b2eab21df121b9631`
+- 产物：`ghcr.io/rudefan/armadaos-cerro:testing`，当前 digest `sha256:961de9899c858df2607031a309021046988b08e720e72a7e0f3ebb02c88741b6`（[build-image #10](https://github.com/rudefan/armadaos-cerro/actions/runs/47467177689)，含 5 段补丁内核 + cerro 音频；历史 digest `sha256:bf2d292f…` 是 4 段补丁版）
 - 做法：`ci/Containerfile.cerro` 以官方 `ghcr.io/armadaos-freedom/armadaos-freedom:testing` 为基座（不用 fork），整体替换 `/usr/lib/modules/7.2.6`、`depmod`、装 `nubia-cerro.conf`、追加 `supported-dtbs`，再按上游参数重跑 dracut，最后 `bootc container lint`
 - 镜像内实测：`vmlinuz` 78,612,992 B、`initramfs.img` 24,369,428 B、`dtb/qcom/sm8650-nubia-cerro.dtb` 141,302 B；`device-env` 解析出 `ARMADA_DEVICE_ID=nubia-cerro`、`SM8650`
 - 注意：容器里跑 `modinfo aw86927` 会报 not found，这是假警报——容器共享宿主机内核，`modinfo` 去 `/lib/modules/$(uname -r)` 找；模块本身在 `kernel/drivers/input/misc/aw86927.ko`
