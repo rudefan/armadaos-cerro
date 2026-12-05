@@ -1,4 +1,4 @@
-name: patch-audit
+﻿name: patch-audit
 
 # Re-check the deferred cerro patches against the real kernel tree state that
 # build-kernel.sh reaches, without building anything. Reports, per patch, which
@@ -71,9 +71,13 @@ jobs:
       - name: Audit cerro patches
         run: |
           set -euo pipefail
+          # The 4th argument makes the audit copy every file our patches touch out
+          # of the prepared tree, so failing hunks can be rebuilt locally against
+          # the real context instead of an excerpt.
           python3 ci/patch_audit.py patches \
             "$RUNNER_TEMP/src/linux-${KERNEL_VERSION}" \
-            "$RUNNER_TEMP/patch-audit.md"
+            "$RUNNER_TEMP/patch-audit.md" \
+            "$RUNNER_TEMP/tree-dump"
           {
             echo
             echo "## armadaos replay log"
@@ -104,6 +108,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: patch-audit
-          path: ${{ runner.temp }}/patch-audit.md
+          path: |
+            ${{ runner.temp }}/patch-audit.md
+            ${{ runner.temp }}/tree-dump
           if-no-files-found: warn
           retention-days: 14
