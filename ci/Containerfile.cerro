@@ -1,0 +1,55 @@
+# Derived ArmadaOS Freedom image carrying the Nubia Z60 Ultra (cerro) kernel.
+#
+# The base image is the published upstream build; this layer replaces the
+# kernel package payload with the one built by our CI (same 7.2.6 source,
+# upstream patches plus the cerro series) and adds the device profile, then
+# regenerates the initramfs the same way build_files/55-generate-initramfs.sh
+# does.
+
+ARG BASE_TAG=testing
+FROM ghcr.io/armadaos-freedom/armadaos-freedom:${BASE_TAG}
+
+COPY kernel-artifact/out/armada-kernel-7.2.6.tar.zst /tmp/armada-kernel.tar.zst
+COPY nubia-cerro.conf /tmp/nubia-cerro.conf
+
+# Replace the whole module tree: the tarball is the complete package produced
+# by packages/kernel/scripts/build-kernel.sh, so mixing it with the base
+# image's copy could leave stale modules behind.
+RUN set -eux; \
+    KVER=7.2.6; \
+    mkdir -p /tmp/k; \
+    tar -C /tmp/k -xf /tmp/armada-kernel.tar.zst; \
+    test -f "/tmp/k/lib/modules/${KVER}/vmlinuz"; \
+    rm -rf "/usr/lib/modules/${KVER}"; \
+    mv "/tmp/k/lib/modules/${KVER}" "/usr/lib/modules/${KVER}"; \
+    rm -rf "/tmp/k" "/tmp/armada-kernel.tar.zst"; \
+    depmod -a "${KVER}"; \
+    install -Dm644 /tmp/nubia-cerro.conf /usr/lib/armada/devices/nubia-cerro.conf; \
+    rm -f /tmp/nubia-cerro.conf; \
+    if [ -f /usr/lib/armada/supported-dtbs ]; then \
+        grep -qx 'sm8650-nubia-cerro' /usr/lib/armada/supported-dtbs || \
+            printf 'sm8650-nubia-cerro\n' >> /usr/lib/armada/supported-dtbs; \
+    fi; \
+    ls -l "/usr/lib/modules/${KVER}/dtb/qcom/sm8650-nubia-cerro.dtb"
+
+# Mirror the upstream initramfs step: no host-only probing, XZ (the Zstd
+# default would exceed the 96 MiB Android boot partition), and the same
+# module omissions so PC/network helpers do not sneak in.
+RUN set -eux; \
+    KVER=$(ls /usr/lib/modules | head -1); \
+    mkdir -p /var/roothome; \
+    dracut \
+        --force \
+        --no-hostonly \
+        --reproducible \
+        --xz \
+        --no-early-microcode \
+        --kver "${KVER}" \
+        --add ostree \
+        --add armada-splash \
+        --add armada-ostree-fallback \
+        --omit "network-manager network net-lib kernel-network-modules nfs cifs qemu qemu-net virtiofs lvm mdraid nvdimm fips fips-crypto-policies clevis clevis-pin-file clevis-pin-null clevis-pin-sss clevis-pin-tang clevis-pin-tpm2 fido2 pkcs11 tpm2-tss systemd-pcrphase walinuxagent" \
+        "/usr/lib/modules/${KVER}/initramfs.img" "${KVER}"; \
+    ls -l "/usr/lib/modules/${KVER}/initramfs.img"
+
+RUN bootc container lint
