@@ -45,7 +45,12 @@ jobs:
       - name: Pull image
         run: |
           set -euo pipefail
-          podman pull --retry 3 "${{ inputs.image }}"
+          for i in 1 2 3; do
+            podman pull "${{ inputs.image }}" && break
+            echo "pull failed, retry $i"; sleep 20
+          done
+          podman image exists "${{ inputs.image }}" ||
+            { echo "ERROR: image not available after retries" >&2; exit 1; }
 
       - name: Extract kernel, dtb, initramfs, systemd-boot
         run: |
