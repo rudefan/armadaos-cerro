@@ -63,6 +63,38 @@ jobs:
           set -euo pipefail
           bash ./apply-delta.sh "$RUNNER_TEMP/armadaos"
 
+      - name: Check device-env profile resolution
+        run: |
+          set -euo pipefail
+          arm="$RUNNER_TEMP/armadaos"
+          dts="$arm/packages/kernel/dts/sm8650-nubia-cerro.dts"
+          grep -q 'model = "Nubia Z60 Ultra";' "$dts"
+          grep -q '"nubia,cerro"' "$dts"
+          dt=$(mktemp -d)
+          printf 'Nubia Z60 Ultra\0' > "$dt/model"
+          printf 'nubia,cerro\0qcom,sm8650\0' > "$dt/compatible"
+          sleep_file=$(mktemp)
+          printf 's2idle\n' > "$sleep_file"
+          run_env() {
+            ARMADA_DT_ROOT="$1" ARMADA_MEM_SLEEP_PATH="$sleep_file" \
+            ARMADA_SLEEP_CONFIG=/nonexistent \
+            ARMADA_DEVICE_DIR="$arm/system_files/usr/lib/armada/devices" \
+            bash "$arm/system_files/usr/libexec/armada/device-env"
+          }
+          out=$(run_env "$dt")
+          echo "--- cerro ---"; echo "$out"
+          for want in 'ARMADA_DEVICE_ID=nubia-cerro' 'ARMADA_SOC_CLASS=SM8650' \
+                      'ARMADA_LITTLE_CORES=0-1' 'ARMADA_BIG_CORES=2-7' \
+                      'ARMADA_PRIME_CORES=7' 'ARMADA_IRQ_CORES=0-1' \
+                      'ARMADA_SUSPEND_MODE=s2idle'; do
+            grep -qF "$want" <<<"$out" || { echo "::error::missing $want"; exit 1; }
+          done
+          unknown=$(mktemp -d)
+          printf 'Unknown Tablet\0' > "$unknown/model"
+          printf 'qcom,sm8650\0' > "$unknown/compatible"
+          out2=$(run_env "$unknown")
+          echo "--- unknown ---"; echo "$out2"
+          grep -qE '^ARMADA_DEVICE_ID=$' <<<"$out2" || { echo "::error::unknown board picked a profile"; exit 1; }
       - name: Build
         env:
           WORK_DIR: ${{ runner.temp }}/kbuild
