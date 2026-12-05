@@ -74,11 +74,16 @@ jobs:
             if podman cp "$ctr:$p" out/bootaa64.efi 2>/dev/null; then boot=$p; break; fi
           done
           if [ -z "$boot" ]; then
-            echo "systemd-boot not found in image, listing candidates:"
-            podman cp "$ctr:/usr/lib/systemd/boot" out/systemd-boot-dir 2>/dev/null || true
-            find out/systemd-boot-dir -maxdepth 3 -type f || true
-            echo "ERROR: systemd-bootaa64.efi missing" >&2
-            exit 1
+            # bootc images usually ship without systemd-boot: pull it from the
+            # matching Fedora release instead (this runner is native aarch64).
+            echo "systemd-boot not in the image, fetching it from fedora:44"
+            podman rm -f sbfetch 2>/dev/null || true
+            podman create --name sbfetch fedora:44 /bin/bash >/dev/null
+            podman start sbfetch >/dev/null
+            podman exec sbfetch dnf -y -q install systemd-boot-unsigned >/dev/null
+            podman cp sbfetch:/usr/lib/systemd/boot/efi/systemd-bootaa64.efi out/bootaa64.efi
+            podman rm -f sbfetch >/dev/null
+            boot="fedora:44 systemd-boot-unsigned"
           fi
           echo "systemd-boot: $boot"
           podman rm -f "$ctr" >/dev/null
