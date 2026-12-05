@@ -1,19 +1,19 @@
 name: patch-audit
 
-# Re-check the deferred cerro patches against the armadaos tree we actually
-# build from. This needs no hardware: it reports, per patch, which hunks would
-# still apply, and for the rest prints the current file region where the hunk
-# used to belong, so the hunk can be rebuilt by hand.
+# Re-check the deferred cerro patches against the real kernel tree state that
+# build-kernel.sh reaches, without building anything. Reports, per patch, which
+# hunks still apply and prints the current file region where failing hunks used
+# to belong, so they can be rebuilt by hand.
 
 on:
   workflow_dispatch:
-    inputs:
-      armadaos_ref:
-        description: "armadaos commit (defaults to the pin build-kernel.yml uses)"
-        default: "06d4485ca6470c15eedc0becd9bb14fb3a7e7062"
 
 permissions:
   contents: write
+
+env:
+  ARMADAOS_REF: 06d4485ca6470c15eedc0becd9bb14fb3a7e7062
+  KERNEL_VERSION: "7.2.6"
 
 jobs:
   audit:
@@ -21,74 +21,66 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install patch tooling
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends \
+            patch xz-utils ca-certificates curl
+
+      - name: Fetch linux source
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/src"
+          cd "$RUNNER_TEMP/src"
+          for i in 1 2 3; do
+            curl -fsSL --retry 2 -o linux.tar.xz \
+              "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-${KERNEL_VERSION}.tar.xz" && break
+            sleep 10
+          done
+          tar -xf linux.tar.xz
+          ls -d "$RUNNER_TEMP/src/linux-${KERNEL_VERSION}"
+
       - name: Fetch armadaos-freedom
         run: |
           set -euo pipefail
-          git clone -q https://github.com/ArmadaOS-Freedom/armadaos-freedom "$RUNNER_TEMP/armadaos"
+          git clone -q --filter=blob:none --sparse \
+            https://github.com/ArmadaOS-Freedom/armadaos-freedom "$RUNNER_TEMP/armadaos"
           cd "$RUNNER_TEMP/armadaos"
-          git checkout -q "${{ inputs.armadaos_ref }}"
+          git checkout -q "$ARMADAOS_REF"
+          git sparse-checkout set packages/kernel
           git rev-parse --short HEAD | sed 's/^/armadaos HEAD /'
 
-      - name: Install the cerro delta
+      - name: Check patch file hygiene
         run: |
           set -euo pipefail
-          bash ./apply-delta.sh "$RUNNER_TEMP/armadaos"
+          bad=0
+          for p in patches/0*.patch; do
+            head -1 "$p" | grep -q '^diff --git ' || { echo "ERROR: $p does not start with a diff header"; bad=1; }
+          done
+          exit "$bad"
 
-      - name: Apply the patches that are live in series
+      - name: Replay the armadaos patches that touch our files
         run: |
           set -euo pipefail
-          arm="$RUNNER_TEMP/armadaos"
-          cd "$arm"
-          series="$arm/packages/kernel/patches/series"
-          while read -r name; do
-            case "$name" in ''|'#'*) continue ;; esac
-            echo "== $name"
-            patch -p1 --forward -F0 -i "$arm/packages/kernel/patches/$name" || true
-          done < "$series"
-          rm -f ./*.rej packages/kernel/*.rej 2>/dev/null || true
-          find . -name '*.rej' -print -delete || true
+          python3 ci/audit_prepare.py \
+            "$RUNNER_TEMP/armadaos" \
+            "$RUNNER_TEMP/src/linux-${KERNEL_VERSION}" \
+            patches
 
-      - name: Audit deferred patches
+      - name: Audit cerro patches
         run: |
           set -euo pipefail
-          python3 ci/patch_audit.py patches "$RUNNER_TEMP/armadaos" "$RUNNER_TEMP/patch-audit.md"
-
-      - name: Probe upstream-equivalent fixes
-        run: |
-          set -euo pipefail
-          arm="$RUNNER_TEMP/armadaos"
-          {
-            echo "## symbol probes"
-            echo
-            echo '```'
-            echo "== aw86927 FF_CUSTOM (0806)"
-            grep -n 'FF_CUSTOM\|aw86927_haptic_play_custom\|custom_waveform' \
-              "$arm/drivers/input/misc/aw86927.c" | head -20 || echo "(none)"
-            echo
-            echo "== qcom_battmgr charge unit / current limit (0805)"
-            grep -n 'CHARGE_FULL\|INPUT_CURRENT_LIMIT\|POWER_SUPPLY_PROP_CHARGE_FULL' \
-              "$arm/drivers/power/supply/qcom_battmgr.c" | head -20 || echo "(none)"
-            echo
-            echo "== dpu cmd encoder teardown (0801)"
-            grep -n 'blendstage\|helper_phys_cleanup\|dpu_encoder_helper_phys_cleanup' \
-              "$arm/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c" \
-              "$arm/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c" | head -20 || echo "(none)"
-            echo
-            echo "== dp_display disconnect handling (0802)"
-            grep -n 'ST_DISCONNECTED\|drm_kms_helper_hotplug_event' \
-              "$arm/drivers/gpu/drm/msm/dp/dp_display.c" | head -20 || echo "(none)"
-            echo
-            echo "== camss cphy settle (0808)"
-            grep -n 'settle\|lane_regs' "$arm/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c" \
-              | head -20 || echo "(none)"
-            echo '```'
-          } >> "$RUNNER_TEMP/patch-audit.md"
-          cat "$RUNNER_TEMP/patch-audit.md" | tail -60
+          python3 ci/patch_audit.py patches \
+            "$RUNNER_TEMP/src/linux-${KERNEL_VERSION}" \
+            "$RUNNER_TEMP/patch-audit.md"
 
       - name: Publish audit report
+        if: always()
         run: |
           set -euo pipefail
-          cp "$RUNNER_TEMP/patch-audit.md" "ci/last-audit.md" 2>/dev/null || true
+          mkdir -p ci
+          cp "$RUNNER_TEMP/patch-audit.md" ci/last-audit.md 2>/dev/null || true
           git config user.name "cerro ci"
           git config user.email "ci@users.noreply.github.com"
           git add ci/last-audit.md
@@ -105,4 +97,5 @@ jobs:
         with:
           name: patch-audit
           path: ${{ runner.temp }}/patch-audit.md
+          if-no-files-found: warn
           retention-days: 14
