@@ -1,24 +1,31 @@
-# Nubia Z60 Ultra（cerro / NX721J，SM8650）内核 delta
+﻿# Nubia Z60 Ultra（cerro / NX721J，SM8650）内核 delta
 
 从 [ycrrongos/SM8650-mainline_linux-cerro](https://github.com/ycrrongos/SM8650-mainline_linux-cerro)
 的 `kernel/cerro.patch`（基线 linux **v7.2-rc5**）按子系统拆出来的 9 段，目标是
 armadaos-freedom 的 **linux-7.2.6**。
 
-**当前状态：已拆分、已核对依赖、未 rebase。** rc5 → 7.2.6 只有一处 rc 级别的改动，
-显示栈（DPU/DSI）又被 armadaos 自己的 07xx 补丁改过，所以 0801 / 0803 大概率要手工解冲突；
-0800 我逐符号核对过 7.2.6 源码，可以直接过。
+**当前状态（2026-12-05）：已对真实 armadaos 树做过 `-F0` 审计。**
+审计在 CI 里做（`.github/workflows/patch-audit.yml`）：pristine linux-7.2.6 上只重放
+armadaos 那批**碰到本目录文件**的补丁，然后逐段 `patch -p1 --forward -F0` dry-run。
+结果见 `ci/last-audit.md`（每段都有失败 hunk 的原文 + 当前树里的上下文）。
 
 ```
-0800  drm/panel   RM692H0 (ZTE BF068) 面板驱动 + DSI 标志位   P0  自包含，已验证符号齐全
-0801  drm/msm     DPU cmd-mode 收尾（清 blendstage / 释放 LM）  P0  与 armadaos DPU 补丁冲突风险高
-0802  drm/msm     DP display                                    P2  只影响 USB-C DP 输出
-0803  pci         pcie-qcom WCN7850 枚举 + ath12k Kconfig        P1  415 行硬编码 PHY 微码序列
-0804  soc         pmic_glink 去掉 PDR 等待                       P1  否则 cerro ADSP 永远 -ENOENT
-0805  power       qcom_battmgr 单位/限流修正                     P1
-0806  input       aw86927 自定义波形                             P2  上游可能已有，先确认
-0807  net/ipa     cerro LTE 数据通路                             P2
-0808  media       camss C-PHY                                    P3  相机，最后做
+0800  drm/panel   RM692H0 (ZTE BF068) 面板驱动 + DSI 标志位   P0  4/4 干净
+0801  drm/msm     DPU cmd-mode 收尾                           --  **已删除**：8/8 都是 already applied
+0802  drm/msm     DP display                                  P2  2/3 失败，待重做（只影响 USB-C DP 输出）
+0803  pci         pcie-qcom WCN7850 枚举 + ath12k Kconfig      P1  5/5 干净
+0804  soc         pmic_glink 去掉 PDR 等待                     P1  2/2 干净
+0805  power       qcom_battmgr 单位/限流修正                   P1  删掉 hunk 6 后 6/6 干净
+0806  input       aw86927 自定义波形                           P2  5/11 失败，armadaos 已重构该驱动，待决定
+0807  net/ipa     cerro LTE 数据通路                           P2  7/7 干净
+0808  media       camss C-PHY                                  P3  1/10 失败（相机，最后做）
 ```
+
+0801 被删的理由：它 8 个 hunk 全部报 "reversed or previously applied"，说明 armadaos
+自己的 DPU 补丁已经包含同样的清扫逻辑，再留一段只会让 `build-kernel.sh` 的强校验失败。
+0805 的 hunk 6 只是给 `qcom_battmgr_of_variants[]` 加一条 `qcom,sm8650-pmic-glink`，
+而 cerro 的 DTS 里该节点同时列了 `qcom,sm8550-pmic-glink` 作为 fallback，驱动表本来就有
+sm8550 条目 —— 这条不是必需的，删掉后其余 6 个 hunk（单位、限流、SET 分支）全部干净。
 
 ## 0800 为什么是自包含的（核对记录）
 
@@ -75,7 +82,7 @@ git init && git add -A && git commit -m "armadaos 7.2.6 + patches"
 git checkout -b cerro
 
 # 2. 一个子系统一次三方合并；冲突以冲突标记留在工作区
-for g in 0800 0801 0804 0805 0802 0803 0806 0807 0808; do
+for g in 0800 0804 0805 0803 0807 0802 0806 0808; do
     git apply --3way ../patches/$g-*.patch || { echo "== $g: resolve"; break; }
     git add -A && git commit -m "$g"
 done
@@ -84,17 +91,18 @@ done
 git format-patch master --numbered --prefix=08 -o ../patches-rebased
 ```
 
-顺序按依赖排：0800 面板 → 0801 DPU（面板点亮后马上要它收尾）→ 0804/0805 电源
+顺序按依赖排：0800 面板 → 0804/0805 电源
 （电池/充电是能否进桌面的前提）→ 其余。每上完一段就 `make Image dtbs modules` 编一次，
 别攒到最后 —— 编译错误和运行期黑屏混在一起最难查。
 
 ## 两个容易踩的点
 
-1. **0801 不是"锦上添花"**：它修的是 cmd-mode 退出/关屏时 DPU 的清扫（清 blendstage、
-   释放 LM、`dpu_encoder_helper_phys_cleanup()`）。缺了它，典型表现是退出游戏后黑屏、
-   或者 gamescope 切分辨率后残影 —— 现象像驱动 bug，其实是状态没清。
-2. **0806 aw86927**：7.2.6 上游已有 `drivers/input/misc/aw86927.c`，先
-   `grep -n FF_CUSTOM drivers/input/misc/aw86927.c`，有就整段丢掉，只保留差异 hunk。
+1. **0806 aw86927 不能直接改行号**：armadaos 的 0208a–0208g 把这驱动改成了 aw8693x 通用实现
+   （`aw86927_play_sine(haptics, level)` 多了 level 参数、新增 `aw86927_play_mode`），
+   我们的自定义波形 hunk 基于 v7.2.6 原版，属于**功能叠加**。要么按新 API 重写成叠加式补丁，
+   要么明确标注"不做"——触觉不影响 M0–M3。
+2. **0802 DP / 0808 相机**：都不在 M0/M1 路径上。等显示、触摸、WiFi 都通了再回来 rebase，
+   那时候调试信息更多，也不会把"亮不了屏"和"DP 没输出"混在一起。
 
 ## 每段补丁的原始注释（从 patch 文件头移到此处）
 
@@ -111,13 +119,6 @@ git format-patch master --numbered --prefix=08 -o ../patches-rebased
 #         msm_dsi_host_get_display_mode() from rm692h0_pending_hz(), so dsi_host.c
 #         only needs the accessor implementation; the original dsi.h prototype and
 #         the comment-only DSC hunk are dropped (armadaos 0141 rewrites that block).
-
-### 0801-drm-msm-dpu-cmd-teardown.patch
-# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
-# 0801-drm-msm-dpu-cmd-teardown
-# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
-# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
-# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
 
 ### 0802-drm-msm-dp-display.patch
 # armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
