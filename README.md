@@ -6,6 +6,49 @@
 
 ---
 
+## 状态：内核已构建通过（2026-12-05）
+
+- CI：[build-kernel #21](https://github.com/rudefan/armadaos-cerro/actions/runs/47378397449) ✅ 全绿，47.8 分钟
+- 产物：`armada-kernel-7.2.6.tar.zst`（46.3 MB，sha256 `ada01de39699e1dae7aa1b92e66e511511a37dc1dfdd51799762f9924c7a6709`）
+- 内容：`lib/modules/7.2.6/{vmlinuz, dtb/qcom/sm8650-nubia-cerro.dtb, kernel/..., extra/aw882xx/...}`
+- 341 条补丁 0 失败；`CONFIG_DRM_PANEL_RAYDIUM_RM692H0=y`、`CONFIG_DRM_MSM=y`，ath12k / aw86927 / qcom_battmgr / ipa / aw882xx 均为模块
+- DTB 抽查：含 `raydium,rm692h0`、`zte,bf068-rm692h0`、`nubia,cerro`、`goodix,gt9916`、`SM8650-CERRO`、`qcom,te-source = "mdp_vsync_p"`、`rotation`
+- armadaos 已 pin 在 `06d4485ca6470c15eedc0becd9bb14fb3a7e7062`（2026-12-01），构建可复现
+
+## 状态：补丁 rebase + 音频 + 启动介质（2026-12-05 晚）
+
+- **补丁**：`patches/series` 现在 5 段生效（0800 面板、0803 WCN7850、0804 pmic_glink、
+  0805 battmgr、0807 IPA），真实构建里 `341 → 346` 条补丁 0 失败。
+  - 0801 删除：8/8 hunk 都是 already-applied（armadaos 自己有等价 DPU 清扫）
+  - 0802 删除：armadaos 的 `msm_dp_bridge_mode_valid()` 已实现 `is_yuv_420` 逻辑，
+    只剩「YUV420 独立 link clock」这一 DP-only 微调，已记录待上游
+  - 0806 待重写：armadaos 把 `aw86927.c` 改成 aw8693x 通用驱动（`play_sine(level)`），
+    我们的自定义波形要按新 API 重写；触觉不影响 M0–M3
+  - 0808 已 rebase 到 24/25（剩 `csiphy_init` 一段），相机 P3，暂不启用
+  - 审计在 CI 里做：`.github/workflows/patch-audit.yml`，报告写 `ci/last-audit.md`
+- **音频**：拓扑 `SM8650-CERRO-tplg.bin`（14,908 B，SD1 + AMIC1）与 UCM2
+  （`SM8650-CERRO.conf` / `HiFi.conf` / `VoiceCall.conf`）打包进镜像，
+  见 [`audio/README.md`](audio/README.md)；来源是 param0 的 Arch 移植
+- **启动介质**：`.github/workflows/boot-media.yml` 从镜像抽出内核/DTB/initramfs +
+  systemd-boot，产出 `cerro-boot-media` artifact（`cerro-esp.tar.gz` 45 MB，含
+  `EFI/linux/{Image,sm8650-nubia-cerro.dtb,initramfs.img,bootaa64.efi}` 与
+  `loader/entries/{cerro.conf,cerro-root.conf}`）；Windows 侧用
+  [`tools/push-boot-media.ps1`](tools/push-boot-media.ps1) 推进 ESP，
+  步骤见 [`boot-chain.md`](boot-chain.md) 第 2 节
+- **kShimC 预研**：[`docs/kshimc-cerro.md`](docs/kshimc-cerro.md) 列出加一块板子要改的
+  6 处（枚举/判定、名称表、settings 落点、defconfig、打包、系统注册）与 3 个必须实物
+  才能验的未知
+
+## 状态：镜像已构建并推送（2026-12-05）
+
+- CI：[build-image #4](https://github.com/rudefan/armadaos-cerro/actions/runs/47457877151) ✅ 全绿（约 7 分钟）
+- 产物：`ghcr.io/rudefan/armadaos-cerro:testing`，digest `sha256:bf2d292ffe711ff3ca9dc162deccb96ef50d15da688b7f8b2eab21df121b9631`
+- 做法：`ci/Containerfile.cerro` 以官方 `ghcr.io/armadaos-freedom/armadaos-freedom:testing` 为基座（不用 fork），整体替换 `/usr/lib/modules/7.2.6`、`depmod`、装 `nubia-cerro.conf`、追加 `supported-dtbs`，再按上游参数重跑 dracut，最后 `bootc container lint`
+- 镜像内实测：`vmlinuz` 78,612,992 B、`initramfs.img` 24,369,428 B、`dtb/qcom/sm8650-nubia-cerro.dtb` 141,302 B；`device-env` 解析出 `ARMADA_DEVICE_ID=nubia-cerro`、`SM8650`
+- 注意：容器里跑 `modinfo aw86927` 会报 not found，这是假警报——容器共享宿主机内核，`modinfo` 去 `/lib/modules/$(uname -r)` 找；模块本身在 `kernel/drivers/input/misc/aw86927.ko`
+当时生效的是 4 段补丁；后续 rebase 后变为 5 段（补上 battmgr），详见上面的状态段。
+
+---
 ## 0. 结论先说
 
 **可行，而且比想象中省事。**
