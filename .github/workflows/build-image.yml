@@ -15,6 +15,10 @@ on:
         default: diagnose
         type: choice
         options: [diagnose, build]
+      kernel_run:
+        description: "build-kernel run id to take the tarball from (empty = newest with a payload)"
+        required: false
+        default: ""
       base_tag:
         description: "base image tag"
         default: testing
@@ -89,9 +93,16 @@ jobs:
           set -euo pipefail
           # checks-mode runs succeed without uploading the kernel tarball, so
           # pick the newest successful run that actually has the artifact.
-          run_id=""
+          run_id="${{ inputs.kernel_run }}"
+          if [ -n "${run_id}" ]; then
+            echo "using pinned build-kernel run ${run_id}"
+            echo "run-id=${run_id}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # every push to patches/** or the dts starts a checks run, so the full
+          # build can easily be more than 20 runs back: scan a wider window.
           for candidate in $(gh api \
-              "repos/${GITHUB_REPOSITORY}/actions/workflows/build-kernel.yml/runs?status=success&branch=main&per_page=20" \
+              "repos/${GITHUB_REPOSITORY}/actions/workflows/build-kernel.yml/runs?status=success&branch=main&per_page=100" \
               --jq '.workflow_runs[].id'); do
             # checks-mode runs still upload build.log under this name; the
             # tarball is tens of MB, so require a real payload.
