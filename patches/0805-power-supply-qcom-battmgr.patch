@@ -1,8 +1,3 @@
-# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
-# 0805-power-supply-qcom-battmgr
-# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
-# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
-# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
 diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
 index 490137a23..03d9a7acc 100644
 --- a/drivers/power/supply/qcom_battmgr.c
