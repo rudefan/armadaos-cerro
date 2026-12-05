@@ -1,8 +1,3 @@
-# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
-# 0804-soc-qcom-pmic-glink-pdr
-# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
-# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
-# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
 diff --git a/drivers/soc/qcom/pmic_glink.c b/drivers/soc/qcom/pmic_glink.c
 index 304226157..5004faa25 100644
 --- a/drivers/soc/qcom/pmic_glink.c
