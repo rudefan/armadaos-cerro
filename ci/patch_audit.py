@@ -12,6 +12,7 @@ Usage: patch_audit.py <patch-dir> <armadaos-tree> <output.md>
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -90,10 +91,37 @@ def show_region(path: Path, needle: str, radius: int = 14) -> list[str]:
     return out
 
 
+def dump_targets(tree: Path, patch_dir: Path, dump_dir: Path | None) -> list[str]:
+    """Copy every file our patches touch out of the prepared tree.
+
+    The dump lets us rebuild failing hunks locally against the real context
+    instead of guessing from a report excerpt.
+    """
+    if dump_dir is None:
+        return []
+    targets: set[str] = set()
+    for patch in sorted(patch_dir.glob("0*.patch")):
+        for line in patch.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = FILE_HEADER.match(line)
+            if m:
+                targets.add(m.group("b"))
+    copied: list[str] = []
+    for rel in sorted(targets):
+        src = tree / rel
+        if not src.is_file():
+            continue
+        dst = dump_dir / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        copied.append(rel)
+    return copied
+
+
 def main() -> int:
     patch_dir = Path(sys.argv[1]).resolve()
     tree = Path(sys.argv[2]).resolve()
     out_path = Path(sys.argv[3]).resolve()
+    dump_dir = Path(sys.argv[4]).resolve() if len(sys.argv) > 4 else None
 
     series_lines = []
     series_file = patch_dir / "series"
@@ -170,6 +198,10 @@ def main() -> int:
 
     out_path.write_text("\n".join(report), encoding="utf-8")
     print("\n".join(report))
+
+    copied = dump_targets(tree, patch_dir, dump_dir)
+    if dump_dir is not None:
+        print(f"\ndumped {len(copied)} target files to {dump_dir}")
     return 0
 
 
