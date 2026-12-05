@@ -26,7 +26,7 @@ def targets_of(patch_dir: Path) -> set[str]:
         for line in patch.read_text(encoding="utf-8", errors="replace").splitlines():
             m = DIFF.match(line)
             if m:
-                files.add(m.group("b"))
+                files.add(m.group(2))
     return files
 
 
@@ -37,7 +37,7 @@ def touches(patch: Path, targets: set[str]) -> bool:
         return False
     for line in text.splitlines():
         m = DIFF.match(line)
-        if m and m.group("b") in targets:
+        if m and m.group(2) in targets:
             return True
     return False
 
