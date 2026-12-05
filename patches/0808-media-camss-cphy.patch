@@ -105,7 +105,8 @@ index dac8d2ecf..0632095f7 100644
  #define CSIPHY_DEFAULT_PARAMS		0
  #define CSIPHY_LANE_ENABLE		1
  #define CSIPHY_SETTLE_CNT_LOWER_BYTE	2
-@@ -145,6 +153,7 @@ csiphy_lane_regs lane_regs_sa8775p[] = {
+@@ -144,7 +144,8 @@
+ 	{0x0664, 0x7F, 0x00, CSIPHY_DEFAULT_PARAMS},
  };
  
  /* GEN2 1.0 2PH */
