@@ -1,8 +1,3 @@
-# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
-# 0807-net-ipa-cerro-lte
-# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
-# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
-# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
 diff --git a/drivers/net/ipa/data/ipa_data-v5.5.c b/drivers/net/ipa/data/ipa_data-v5.5.c
 index 741ae21d9..43a9eba64 100644
 --- a/drivers/net/ipa/data/ipa_data-v5.5.c
