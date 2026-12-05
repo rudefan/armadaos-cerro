@@ -11,6 +11,7 @@ FROM ghcr.io/armadaos-freedom/armadaos-freedom:${BASE_TAG}
 
 COPY kernel-artifact/out/armada-kernel-7.2.6.tar.zst /tmp/armada-kernel.tar.zst
 COPY nubia-cerro.conf /tmp/nubia-cerro.conf
+COPY audio/ /tmp/audio/
 
 # Replace the whole module tree: the tarball is the complete package produced
 # by packages/kernel/scripts/build-kernel.sh, so mixing it with the base
@@ -31,6 +32,27 @@ RUN set -eux; \
             printf 'sm8650-nubia-cerro\n' >> /usr/lib/armada/supported-dtbs; \
     fi; \
     ls -l "/usr/lib/modules/${KVER}/dtb/qcom/sm8650-nubia-cerro.dtb"
+
+# Audio: the cerro machine driver asks for SM8650-CERRO-tplg.bin; the UCM2 card
+# file has to live where alsa-lib looks for a card named SM8650-CERRO.
+# The topology (14,908 B, SD1 + AMIC1) comes from param0's Arch port, the UCM
+# files describe Speaker/Earpiece/Mic routing for the AW88261 + TX AMIC path.
+# The card file includes /lib/card-init.conf and /lib/ctl-remap.conf; Fedora may
+# not ship them and a missing include makes the whole card unparseable, so create
+# empty stubs when absent.
+RUN set -eux; \
+    test "$(stat -c%s /tmp/audio/SM8650-CERRO-tplg.bin)" = 14908; \
+    install -Dm644 /tmp/audio/SM8650-CERRO-tplg.bin \
+        /usr/lib/firmware/updates/qcom/sm8650/SM8650-CERRO-tplg.bin; \
+    install -d /usr/share/alsa/ucm2/Qualcomm/sm8650/CERRO; \
+    cp /tmp/audio/ucm2/SM8650-CERRO.conf /tmp/audio/ucm2/HiFi.conf \
+       /tmp/audio/ucm2/VoiceCall.conf /usr/share/alsa/ucm2/Qualcomm/sm8650/CERRO/; \
+    for f in card-init ctl-remap; do \
+        [ -e "/usr/share/alsa/ucm2/lib/${f}.conf" ] || : > "/usr/share/alsa/ucm2/lib/${f}.conf"; \
+    done; \
+    rm -rf /tmp/audio; \
+    ls -l /usr/lib/firmware/updates/qcom/sm8650/SM8650-CERRO-tplg.bin \
+          /usr/share/alsa/ucm2/Qualcomm/sm8650/CERRO/
 
 # Mirror the upstream initramfs step: no host-only probing, XZ (the Zstd
 # default would exceed the 96 MiB Android boot partition), and the same
