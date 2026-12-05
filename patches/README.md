@@ -95,3 +95,75 @@ git format-patch master --numbered --prefix=08 -o ../patches-rebased
    或者 gamescope 切分辨率后残影 —— 现象像驱动 bug，其实是状态没清。
 2. **0806 aw86927**：7.2.6 上游已有 `drivers/input/misc/aw86927.c`，先
    `grep -n FF_CUSTOM drivers/input/misc/aw86927.c`，有就整段丢掉，只保留差异 hunk。
+
+## 每段补丁的原始注释（从 patch 文件头移到此处）
+
+这些注释原先写在 .patch 开头，会导致 GNU patch 无法解析（git apply 能容忍）。补丁文件现为纯净 diff。
+
+### 0800-drm-panel-raydium-rm692h0.patch
+# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
+# 0800-drm-panel-raydium-rm692h0
+# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
+# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
+# Note 1: MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT (BIT 13) is already added by
+#         armadaos 0141-drm-panel-add-nt36536-and-dsc-packet-support.patch.
+# Note 2: the panel driver carries its own prototype and calls
+#         msm_dsi_host_get_display_mode() from rm692h0_pending_hz(), so dsi_host.c
+#         only needs the accessor implementation; the original dsi.h prototype and
+#         the comment-only DSC hunk are dropped (armadaos 0141 rewrites that block).
+
+### 0801-drm-msm-dpu-cmd-teardown.patch
+# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
+# 0801-drm-msm-dpu-cmd-teardown
+# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
+# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
+# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
+
+### 0802-drm-msm-dp-display.patch
+# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
+# 0802-drm-msm-dp-display
+# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
+# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
+# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
+
+### 0803-pci-qcom-wcn7850-enumeration.patch
+# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
+# 0803-pci-qcom-wcn7850-enumeration
+# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
+# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
+# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
+
+### 0804-soc-qcom-pmic-glink-pdr.patch
+# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
+# 0804-soc-qcom-pmic-glink-pdr
+# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
+# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
+# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
+
+### 0805-power-supply-qcom-battmgr.patch
+# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
+# 0805-power-supply-qcom-battmgr
+# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
+# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
+# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
+
+### 0806-input-aw86927-custom-waveform.patch
+# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
+# 0806-input-aw86927-custom-waveform
+# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
+# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
+# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
+
+### 0807-net-ipa-cerro-lte.patch
+# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
+# 0807-net-ipa-cerro-lte
+# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
+# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
+# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
+
+### 0808-media-camss-cphy.patch
+# armadaos-freedom: Nubia Z60 Ultra (cerro, NX721J) kernel delta
+# 0808-media-camss-cphy
+# Source: ycrrongos/SM8650-mainline_linux-cerro kernel/cerro.patch (baseline linux v7.2-rc5)
+# Target: linux-7.2.6 (armadaos packages/kernel BASE.env KERNEL_VERSION=7.2.6)
+# Status: pre-split blob, NOT rebased. Verify: patch -p1 --batch --forward -F0 --dry-run
