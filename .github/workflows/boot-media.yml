@@ -1,0 +1,122 @@
+name: boot-media
+
+# Assemble a ready-to-push ESP tree for the Nubia Z60 Ultra (cerro) from the
+# derived ArmadaOS image, so the phone only has to be flashed and have these
+# files copied onto its `esp` partition.
+#
+# Everything here comes out of the image we already built and verified:
+#   /usr/lib/modules/7.2.6/{vmlinuz,initramfs.img,dtb/qcom/sm8650-nubia-cerro.dtb}
+# plus systemd-boot taken from the same image. No kernel rebuild, no qemu.
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: "image to extract from"
+        required: false
+        default: "ghcr.io/rudefan/armadaos-cerro:testing"
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  media:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install podman
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          for i in 1 2 3; do
+            sudo apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends podman && break
+            sleep 15
+          done
+
+      - name: Pull image
+        run: |
+          set -euo pipefail
+          podman pull --retry 3 "${{ inputs.image }}"
+
+      - name: Extract kernel, dtb, initramfs, systemd-boot
+        run: |
+          set -euo pipefail
+          ctr=extract
+          podman rm -f "$ctr" 2>/dev/null || true
+          # `create` + `cp` reads the rootfs only: no emulation, so this works
+          # from any runner arch.
+          podman create --name "$ctr" "${{ inputs.image }}" >/dev/null
+          mod=/usr/lib/modules/7.2.6
+          mkdir -p out
+          podman cp "$ctr:$mod/vmlinuz" out/Image
+          podman cp "$ctr:$mod/initramfs.img" out/initramfs.img
+          podman cp "$ctr:$mod/dtb/qcom/sm8650-nubia-cerro.dtb" out/sm8650-nubia-cerro.dtb
+
+          # systemd-boot: Fedora keeps it under /usr/lib/systemd/boot/efi.
+          boot=
+          for p in /usr/lib/systemd/boot/efi/systemd-bootaa64.efi \
+                   /usr/lib/systemd/boot/efi/systemd-bootaa64.efi.stub \
+                   /boot/efi/EFI/systemd/systemd-bootaa64.efi; do
+            if podman cp "$ctr:$p" out/bootaa64.efi 2>/dev/null; then boot=$p; break; fi
+          done
+          if [ -z "$boot" ]; then
+            echo "systemd-boot not found in image, listing candidates:"
+            podman cp "$ctr:/usr/lib/systemd/boot" out/systemd-boot-dir 2>/dev/null || true
+            find out/systemd-boot-dir -maxdepth 3 -type f || true
+            echo "ERROR: systemd-bootaa64.efi missing" >&2
+            exit 1
+          fi
+          echo "systemd-boot: $boot"
+          podman rm -f "$ctr" >/dev/null
+
+      - name: Assemble ESP tree
+        run: |
+          set -euo pipefail
+          rm -rf esp
+          mkdir -p esp/EFI/BOOT esp/EFI/linux esp/loader/entries
+          cp out/Image esp/EFI/linux/Image
+          cp out/sm8650-nubia-cerro.dtb esp/EFI/linux/sm8650-nubia-cerro.dtb
+          cp out/initramfs.img esp/EFI/linux/initramfs.img
+          cp out/bootaa64.efi esp/EFI/linux/bootaa64.efi
+          cp out/bootaa64.efi esp/EFI/BOOT/BOOTAA64.EFI
+
+          cat >esp/loader/loader.conf <<'EOF'
+default cerro
+timeout 5
+# BootMenu chainloads \EFI\linux\bootaa64.efi first, so keep the countdown short
+EOF
+
+          # M0 entry: stop in the initramfs and give a shell, because there is no
+          # ArmadaOS root yet. dmesg + /sys/class/drm tell us if the panel is up.
+          cat >esp/loader/entries/cerro.conf <<'EOF'
+title   Nubia Z60 Ultra (cerro) - bring-up shell
+linux   /EFI/linux/Image
+devicetree /EFI/linux/sm8650-nubia-cerro.dtb
+initrd  /EFI/linux/initramfs.img
+options rd.break=pre-mount rd.shell console=tty0 loglevel=7 clk_ignore_unused pd_ignore_unused regulator_ignore_unused
+EOF
+
+          # M0.5 entry: if a root fs exists later (bootc install), boot normally.
+          cat >esp/loader/entries/cerro-root.conf <<'EOF'
+title   Nubia Z60 Ultra (cerro) - installed system
+linux   /EFI/linux/Image
+devicetree /EFI/linux/sm8650-nubia-cerro.dtb
+initrd  /EFI/linux/initramfs.img
+options console=tty0 loglevel=7 clk_ignore_unused pd_ignore_unused regulator_ignore_unused
+EOF
+
+          ls -lR esp
+          ( cd esp && find . -type f -exec sha256sum {} + | sort -k2 ) > SHA256SUMS
+          tar -C esp -czf cerro-esp.tar.gz .
+          ls -l cerro-esp.tar.gz SHA256SUMS
+
+      - name: Upload boot media
+        uses: actions/upload-artifact@v4
+        with:
+          name: cerro-boot-media
+          path: |
+            cerro-esp.tar.gz
+            SHA256SUMS
+          retention-days: 30
