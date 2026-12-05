@@ -58,42 +58,59 @@ edl r persist persist.img      # 分区名按机型，先 edl printgpt 确认
 
 ## 2. 准备启动介质（ESP）
 
-UEFI 起来后，它找的是 ESP 上的 `\EFI\BOOT\BOOTAA64.EFI`（或菜单里配置的路径）。放这些：
+### 2.1 ESP 分区本身
 
-```
-/EFI/BOOT/BOOTAA64.EFI          # systemd-boot（arm64）
-/EFI/Linux/                       # UKI 方式，可选
-/armada/vmlinuz                   # armadaos 编出来的 Image
-/armada/sm8650-nubia-cerro.dtb    # 我们的 DTS
-/armada/initramfs.img
-/loader/entries/cerro.conf
-```
+Z60 Ultra 出厂没有 ESP（全盘给 Android）。param0 的 UEFI 流程是在 AERA Recovery 里
+**缩小 userdata** 后新建一个 512 MiB 的 `esp`（`sda13`，GPT 类型 `EF00`）。
 
-`loader/entries/cerro.conf`：
-
-```ini
-title   ArmadaOS (cerro bring-up)
-linux   /armada/vmlinuz
-devicetree /armada/sm8650-nubia-cerro.dtb
-initrd  /armada/initramfs.img
-options console=tty0 loglevel=7 ignore_loglevel clk_ignore_unused pd_ignore_unused regulator_ignore_unused
-```
-
-> bring-up 阶段**故意不用** ArmadaOS 那套 `kargs.d/10-armada.toml`：`quiet loglevel=3` 会把
-> 你要看的 probe 失败全吞掉。等屏幕亮了再换成正式 cmdline。
-
-内核与 DTB 来自 armadaos 的构建产物：
+> ⚠️ 缩小 userdata 会格式化 Android 的 data 分区，**先备份**。
 
 ```bash
-tar --zstd -xf armada-kernel-*.tar.zst
-# lib/modules/<kver>/vmlinuz  → /armada/vmlinuz
-# lib/modules/<kver>/dtb/qcom/sm8650-nubia-cerro.dtb → /armada/
+# AERA Recovery（root，adb 可达）
+adb shell "sgdisk --print /dev/block/sda"        # 确认 userdata 是 sda12
+# 缩小 userdata 后新建 sda13：512M，type EF00，name esp
+adb shell "mkfs.vfat -F 32 -n ESP /dev/block/by-name/esp"
 ```
 
-这个 `armada-kernel-*.tar.zst` 从哪来：GitHub Actions 跑 `.github/workflows/build-kernel.yml`，
-artifact 里就是它（`BUILD.md` 第五节）。`initramfs.img` 不在内核包里 —— 它由 armadaos 镜像
-构建时的 dracut 生成；bring-up 阶段先拿 armadaos 现成镜像里的 `/boot/initramfs-*.img`
-顶上，能进 `initramfs` shell 就算过。
+顺手把 Android 的 boot/recovery 备份进 ESP（UEFI 菜单能直接切回 Android）：
+
+```bash
+adb shell "mkdir -p /tmp/esp && mount /dev/block/by-name/esp /tmp/esp"
+adb shell "mkdir -p /tmp/esp/EFI/android /tmp/esp/EFI/recovery"
+adb shell "dd if=/dev/block/by-name/boot_a     of=/tmp/esp/EFI/android/boot.img     bs=4M"
+adb shell "dd if=/dev/block/by-name/recovery_a of=/tmp/esp/EFI/recovery/recovery.img bs=4M"
+adb shell "sync; umount /tmp/esp"
+```
+
+### 2.2 启动文件（CI 已经做好了）
+
+`.github/workflows/boot-media.yml` 直接从我们推的镜像里抽出内核、DTB、initramfs 和
+systemd-boot，装成一棵 ESP 树：
+
+```
+EFI/BOOT/BOOTAA64.EFI                       # systemd-boot
+EFI/linux/bootaa64.efi                      # UEFI 的 BootMenu 链式加载这个
+EFI/linux/Image                             # armadaos 内核（raw Image，78 MB）
+EFI/linux/sm8650-nubia-cerro.dtb
+EFI/linux/initramfs.img                     # dracut 产物（24 MB）
+loader/loader.conf
+loader/entries/cerro.conf                   # rd.break=pre-mount，进 initramfs shell
+loader/entries/cerro-root.conf              # 装好根之后用
+```
+
+下载 artifact `cerro-boot-media`（含 `cerro-esp.tar.gz` 与 `SHA256SUMS`）后，在 Windows 上：
+
+```powershell
+.\tools\push-boot-media.ps1 -Media .\cerro-boot-media
+```
+
+脚本只往已存在的 ESP 里拷文件，**不分区、不刷 anything**；ESP 不存在时会停下并给出分区步骤。
+
+`cerro.conf` 用 `rd.break=pre-mount` 是故意的：现在还没有 ArmadaOS 根，先停在 initramfs
+里拿 shell 看 dmesg —— M0 要的证据就在里面。`cerro-root.conf` 是给第 4 步之后用的。
+
+> 没用 armadaos 自带的 `kargs.d/10-armada.toml`（`quiet loglevel=3`）：它会把要看的 probe
+> 失败全吞掉。屏亮了以后再用正式 cmdline。
 
 ## 3. 第一次启动要看什么
 
