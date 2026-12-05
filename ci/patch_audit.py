@@ -63,6 +63,15 @@ def first_context(hunk: list[str]) -> str | None:
     return None
 
 
+def show_lines(path: Path, center: int, radius: int) -> list[str]:
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError as exc:
+        return [f"    (cannot read {path}: {exc})"]
+    start = max(0, center - radius - 1)
+    end = min(len(lines), center + radius)
+    return [f"    {n + 1:6d}  {lines[n]}" for n in range(start, end)]
+
 def show_region(path: Path, needle: str, radius: int = 14) -> list[str]:
     try:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -123,21 +132,29 @@ def main() -> int:
         report.append("```")
         report.append("")
 
-        failed = {int(m.group("n")) for m in FAILED.finditer(proc.stdout)}
-        if failed:
-            report.append("### failing hunks, current file context")
+        failures = [(int(m.group("n")), int(m.group("line"))) for m in FAILED.finditer(proc.stdout)]
+        failed = {n for n, _ in failures}
+        if failures:
+            report.append("### failing hunks")
             report.append("")
-            for target, body in sections:
-                path = tree / target
-                if not path.is_file():
-                    continue
-                for i, hunk in enumerate(hunks(body), start=1):
-                    if i not in failed:
+            for n, line in failures:
+                report.append(f"hunk #{n} failed at line {line}")
+                report.append("")
+                for target, body in sections:
+                    path = tree / target
+                    if not path.is_file():
                         continue
-                    needle = first_context(hunk)
-                    report.append(f"hunk #{i} in `{target}`:")
+                    hunk_list = hunks(body)
+                    if n - 1 >= len(hunk_list):
+                        continue
+                    report.append(f"patch hunk (`{target}`):")
                     report.append("```")
-                    report.extend(show_region(path, needle or ""))
+                    report.extend(line.rstrip("\n") for line in hunk_list[n - 1])
+                    report.append("```")
+                    report.append("")
+                    report.append(f"current file around line {line}:")
+                    report.append("```")
+                    report.extend(show_lines(path, line, 35))
                     report.append("```")
                     report.append("")
         proc_all = subprocess.run(
