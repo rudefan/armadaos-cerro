@@ -155,26 +155,8 @@ jobs:
         if: inputs.mode == 'build'
         run: |
           set -euo pipefail
-          podman run --rm localhost/armadaos-cerro:ci bash -lc '
-            set -e
-            ls -l /usr/lib/modules/7.2.6/vmlinuz /usr/lib/modules/7.2.6/initramfs.img \
-                  /usr/lib/modules/7.2.6/dtb/qcom/sm8650-nubia-cerro.dtb
-            cat /usr/lib/armada/devices/nubia-cerro.conf
-            grep -x sm8650-nubia-cerro /usr/lib/armada/supported-dtbs
-            modinfo -k 7.2.6 -F filename aw86927 | head -1
-            # lsinitrd can return non-zero on a reproducible xz image; report
-            # what it managed to list instead of aborting the whole step.
-            lsinitrd /usr/lib/modules/7.2.6/initramfs.img >/tmp/initrd.ls 2>/tmp/initrd.err || true
-            echo "initramfs entries: $(wc -l </tmp/initrd.ls)"
-            grep -qE 'etc/ostree|usr/lib/ostree' /tmp/initrd.ls && echo "initramfs: ostree modules present"
-            tail -3 /tmp/initrd.err || true
-            stat -c '%s %n' /usr/lib/firmware/updates/qcom/sm8650/SM8650-CERRO-tplg.bin
-            ls -l /usr/share/alsa/ucm2/Qualcomm/sm8650/CERRO/
-            # UCM tree is present; there is no sound card in the container, so
-            # alsaucm can only be a best-effort check here.
-            (alsaucm -c SM8650-CERRO list 2>/dev/null | head -5) || \
-              echo "alsaucm: no card in container, checked files only"
-          '
+          podman run --rm -v "$PWD/ci:/ci:ro,z" localhost/armadaos-cerro:ci \
+            bash /ci/inspect-image.sh
           podman image inspect localhost/armadaos-cerro:ci \
             --format '{{.Id}} {{.Architecture}} {{.Size}}'
 
