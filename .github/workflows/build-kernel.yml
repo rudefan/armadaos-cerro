@@ -94,7 +94,7 @@ jobs:
           printf 'qcom,sm8650\0' > "$unknown/compatible"
           out2=$(run_env "$unknown")
           echo "--- unknown ---"; echo "$out2"
-          grep -qE '^ARMADA_DEVICE_ID=$' <<<"$out2" || { echo "::error::unknown board picked a profile"; exit 1; }
+          grep -qE '^ARMADA_DEVICE_ID=unknown$' <<<"$out2" || { echo "::error::unknown board picked a profile"; exit 1; }
       - name: Build
         env:
           WORK_DIR: ${{ runner.temp }}/kbuild
