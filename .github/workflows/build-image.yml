@@ -32,18 +32,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install podman
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && break
+            sleep 10
+          done
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y \
+            --no-install-recommends podman
+          podman --version
+
+      # docker's overlay2 refuses images with more than 125 layers and the
+      # base is chunkah-split into 128, so pull with podman instead.
       - name: Pull base image
         run: |
           set -euo pipefail
-          docker pull "$BASE_IMAGE:${{ inputs.base_tag }}"
-          docker image inspect "$BASE_IMAGE:${{ inputs.base_tag }}" \
-            --format '{{.Id}} {{.Architecture}} {{json .Config.Labels}}'
+          podman pull --arch arm64 "$BASE_IMAGE:${{ inputs.base_tag }}"
+          podman image inspect "$BASE_IMAGE:${{ inputs.base_tag }}" \
+            --format '{{.Id}} {{.Architecture}}'
 
       - name: Diagnose layout
         if: inputs.mode == 'diagnose'
         run: |
           set -euo pipefail
-          docker run --rm --platform linux/arm64 "$BASE_IMAGE:${{ inputs.base_tag }}" \
+          podman run --rm "$BASE_IMAGE:${{ inputs.base_tag }}" \
             bash -lc '
               set -x
               cat /etc/os-release | head -5
