@@ -1,0 +1,64 @@
+name: build-image
+
+# Layer the cerro kernel + device config on top of the published ArmadaOS
+# Freedom image. This avoids forking armadaos-freedom: the base image is
+# public on ghcr.io, so a derived bootc image can be built in this repo.
+#
+#   diagnose - inspect the base image layout (kernel paths, dracut, rpm db)
+#   build    - produce a derived bootc image with the cerro kernel and config
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "diagnose | build"
+        default: diagnose
+        type: choice
+        options: [diagnose, build]
+      base_tag:
+        description: "base image tag"
+        default: testing
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  BASE_IMAGE: ghcr.io/armadaos-freedom/armadaos-freedom
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pull base image
+        run: |
+          set -euo pipefail
+          docker pull "$BASE_IMAGE:${{ inputs.base_tag }}"
+          docker image inspect "$BASE_IMAGE:${{ inputs.base_tag }}" \
+            --format '{{.Id}} {{.Architecture}} {{json .Config.Labels}}'
+
+      - name: Diagnose layout
+        if: inputs.mode == 'diagnose'
+        run: |
+          set -euo pipefail
+          docker run --rm --platform linux/arm64 "$BASE_IMAGE:${{ inputs.base_tag }}" \
+            bash -lc '
+              set -x
+              cat /etc/os-release | head -5
+              ls -l /usr/lib/modules || true
+              for d in /usr/lib/modules/*/; do
+                echo "== $d"
+                ls -l "$d" | head -20
+                ls -l "$d/dtb/qcom" 2>/dev/null | head -5 || true
+                ls -1 "$d/extra" 2>/dev/null | head -5 || true
+              done
+              ls -l /boot | head -20 || true
+              command -v dracut; command -v depmod; command -v bootc
+              rpm -q kernel kernel-core 2>/dev/null || true
+              ls /usr/lib/dracut/modules.d 2>/dev/null | head -10 || true
+              ls -l /usr/lib/armada/devices | head -20 || true
+              cat /usr/lib/armada/supported-dtbs 2>/dev/null || true
+              cat /etc/armada/updates/channels.json 2>/dev/null || true
+            '
