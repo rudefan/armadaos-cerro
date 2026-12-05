@@ -22,9 +22,11 @@ on:
 permissions:
   contents: read
   packages: write
+  actions: read
 
 env:
   BASE_IMAGE: ghcr.io/armadaos-freedom/armadaos-freedom
+  TARGET_IMAGE: ghcr.io/rudefan/armadaos-cerro
 
 jobs:
   image:
@@ -75,3 +77,83 @@ jobs:
               cat /usr/lib/armada/supported-dtbs 2>/dev/null || true
               cat /etc/armada/updates/channels.json 2>/dev/null || true
             '
+
+      # The kernel tarball is produced by build-kernel.yml; reuse the newest
+      # successful run instead of rebuilding the kernel inside this workflow.
+      - name: Resolve kernel artifact run
+        if: inputs.mode == 'build'
+        id: kernel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          run_id=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/build-kernel.yml/runs?status=success&branch=main&per_page=1" \
+            --jq '.workflow_runs[0].id')
+          if [ -z "${run_id}" ] || [ "${run_id}" = "null" ]; then
+            echo "no successful build-kernel run found" >&2
+            exit 1
+          fi
+          echo "using build-kernel run ${run_id}"
+          echo "run-id=${run_id}" >> "$GITHUB_OUTPUT"
+
+      - name: Download kernel artifact
+        if: inputs.mode == 'build'
+        uses: actions/download-artifact@v4
+        with:
+          name: armada-kernel-cerro
+          run-id: ${{ steps.kernel.outputs.run-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: kernel-artifact
+
+      - name: Verify kernel artifact
+        if: inputs.mode == 'build'
+        run: |
+          set -euo pipefail
+          ls -l kernel-artifact kernel-artifact/out
+          test -f kernel-artifact/out/armada-kernel-7.2.6.tar.zst
+          if [ -f kernel-artifact/out/armada-kernel-7.2.6.tar.zst.sha256 ]; then
+            (cd kernel-artifact/out && sha256sum -c armada-kernel-7.2.6.tar.zst.sha256)
+          fi
+
+      - name: Build derived image
+        if: inputs.mode == 'build'
+        run: |
+          set -euo pipefail
+          podman build \
+            --arch arm64 \
+            --build-arg BASE_TAG="${{ inputs.base_tag }}" \
+            -t localhost/armadaos-cerro:ci \
+            -f ci/Containerfile.cerro \
+            .
+
+      - name: Inspect derived image
+        if: inputs.mode == 'build'
+        run: |
+          set -euo pipefail
+          podman run --rm localhost/armadaos-cerro:ci bash -lc '
+            set -e
+            ls -l /usr/lib/modules/7.2.6/vmlinuz /usr/lib/modules/7.2.6/initramfs.img \
+                  /usr/lib/modules/7.2.6/dtb/qcom/sm8650-nubia-cerro.dtb
+            cat /usr/lib/armada/devices/nubia-cerro.conf
+            grep -x sm8650-nubia-cerro /usr/lib/armada/supported-dtbs
+            modinfo -F filename aw86927 | head -1
+            lsinitrd /usr/lib/modules/7.2.6/initramfs.img | grep -c .
+          '
+          podman image inspect localhost/armadaos-cerro:ci \
+            --format '{{.Id}} {{.Architecture}} {{.Size}}'
+
+      - name: Push derived image
+        if: inputs.mode == 'build'
+        run: |
+          set -euo pipefail
+          echo "${{ secrets.GITHUB_TOKEN }}" | \
+            podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          podman tag localhost/armadaos-cerro:ci "$TARGET_IMAGE:testing"
+          podman tag localhost/armadaos-cerro:ci "$TARGET_IMAGE:cerro-${{ github.run_number }}"
+          for i in 1 2 3; do
+            podman push "$TARGET_IMAGE:testing" && break
+            sleep 15
+          done
+          podman push "$TARGET_IMAGE:cerro-${{ github.run_number }}"
+          podman image inspect "$TARGET_IMAGE:testing" --format '{{.Digest}}'
