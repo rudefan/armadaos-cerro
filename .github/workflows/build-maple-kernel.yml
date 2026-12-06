@@ -16,9 +16,10 @@ name: build-maple-kernel
 # Repository reality check (2026-12): LineageOS/android_kernel_sony_msm8998 is
 # gone (404, verified) and whatawurst's last branch is lineage-21, Linux
 # 4.4.302 with CONFIG_LOCALVERSION="-whatawurst" -- i.e. exactly the kernel the
-# device already boots.  On this tree the yoshino dts live in
-# arch/arm/boot/dts/qcom/ (arch/arm64/boot/dts/qcom has no msm8998 entries) and
-# the board config is arch/arm64/configs/lineage-msm8998-yoshino-maple_dsds_defconfig.
+# device already boots.  The yoshino dts are stored in arch/arm/boot/dts/qcom
+# (arch/arm64/boot/dts/qcom is a symlink to it, so both list the same 673
+# files) and the board config is
+# arch/arm64/configs/lineage-msm8998-yoshino-maple_dsds_defconfig.
 
 on:
   workflow_dispatch:
@@ -136,6 +137,8 @@ jobs:
           cd "$KSRC"
           echo "HEAD      $(git rev-parse HEAD)"
           echo "described $(git log -1 --pretty='%h %s (%ci)')"
+          echo "version   $(sed -n '1,3p' Makefile | tr '\n' ' ')"
+          echo "localver  $(grep -m1 '^CONFIG_LOCALVERSION=' arch/arm64/configs/*maple_dsds*defconfig 2>/dev/null || echo '(n/a)')"
           echo "tree size $(du -sh . | cut -f1)"
           {
             echo "### kernel"
@@ -249,8 +252,9 @@ jobs:
             echo "- defconfig: \`${{ steps.cfg.outputs.defconfig }}\`"
             echo "- maple/yoshino paths: $(find "$KSRC/arch" \( -iname '*maple*' -o -iname '*yoshino*' \) | wc -l)"
             echo ""
-            cat dts-report.txt
+            cat "$KSRC/dts-report.txt"
           } | tee dry-run-report.txt
+          cp -v "$KSRC/dts-report.txt" .
           {
             echo ""
             echo "### dry run"
