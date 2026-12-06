@@ -1,0 +1,17 @@
+diff --git a/arch/arm64/configs/lineage-msm8998-yoshino-maple_dsds_defconfig b/arch/arm64/configs/lineage-msm8998-yoshino-maple_dsds_defconfig
+--- a/arch/arm64/configs/lineage-msm8998-yoshino-maple_dsds_defconfig
++++ b/arch/arm64/configs/lineage-msm8998-yoshino-maple_dsds_defconfig
+@@ -2044,9 +2044,13 @@
+ # CONFIG_GAMEPORT is not set
+ 
+ #
+ # Character devices
+ #
+ CONFIG_TTY=y
++CONFIG_VT=y
++CONFIG_VT_CONSOLE=y
++CONFIG_FRAMEBUFFER_CONSOLE=y
++CONFIG_FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y
+-# CONFIG_VT is not set
+ CONFIG_UNIX98_PTYS=y
+ # CONFIG_DEVPTS_MULTIPLE_INSTANCES is not set
