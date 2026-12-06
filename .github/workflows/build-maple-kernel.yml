@@ -308,31 +308,23 @@ jobs:
             make -j"$(nproc)" ARCH=arm64 O="$OUT" defconfig
           fi
           export KCONFIG_CONFIG="$OUT/.config"
-          frags="${{ inputs.defconfig_fragments }}"
-          if [ -n "$frags" ]; then
-            for f in ${frags//,/ }; do
-              if [ -f "arch/arm64/configs/$f" ]; then
-                echo "== merge fragment $f"
-                scripts/kconfig/merge_config.sh -m -O "$OUT" "$KCONFIG_CONFIG" "arch/arm64/configs/$f" \
-                  || echo "::warning::merge_config failed for $f"
-              else
-                echo "::warning::fragment arch/arm64/configs/$f not found"
-              fi
-            done
-          fi
           # Pieces adb/Android userspace needs on yoshino.  Enable-only: if a
           # dependency is missing olddefconfig will drop the option and the
           # report below shows it instead of failing the build.
           opts="CONFIG_ARCH_QCOM CONFIG_USB_GADGET CONFIG_USB_CONFIGFS \
-                CONFIG_USB_CONFIGFS_F_FS CONFIG_FUNCTIONFS CONFIG_USB_DWC3 \
+                CONFIG_USB_CONFIGFS_F_FS CONFIG_USB_F_FS CONFIG_USB_DWC3 \
                 CONFIG_USB_DWC3_QCOM CONFIG_USB_PHY CONFIG_ANDROID \
                 CONFIG_ANDROID_BINDER_IPC CONFIG_ASHMEM CONFIG_BLK_DEV_INITRD \
                 CONFIG_DEVTMPFS CONFIG_TMPFS CONFIG_EXT4_FS CONFIG_PROC_FS \
-                CONFIG_SYSFS CONFIG_SERIAL_MSM_GENI_CONSOLE CONFIG_DEBUG_INFO"
+                CONFIG_SYSFS CONFIG_DEBUG_INFO"
           for opt in $opts; do
             scripts/config --file "$KCONFIG_CONFIG" -e "$opt" || echo "scripts/config: $opt not available"
           done
           make -j"$(nproc)" ARCH=arm64 O="$OUT" olddefconfig
+          if [ -n "$def" ] && [ -x scripts/diffconfig ]; then
+            echo "--- .config vs stock defconfig (scripts/diffconfig, max 60) ---"
+            scripts/diffconfig "arch/arm64/configs/$def" "$KCONFIG_CONFIG" 2>&1 | head -60 || true
+          fi
           : > required-config.txt
           for opt in $opts; do
             line=$(grep -m1 -E "^${opt}=|^# ${opt} is not set" "$KCONFIG_CONFIG" || true)
