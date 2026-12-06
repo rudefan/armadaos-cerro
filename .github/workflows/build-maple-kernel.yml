@@ -44,6 +44,10 @@ on:
         description: "optional, comma separated fragment paths relative to arch/arm64/configs (e.g. sony/yoshino.config,sony/maple.config), merged in order after the base defconfig"
         type: string
         default: ""
+      overwrite_files:
+        description: "optional, comma separated path=url pairs; each kernel file is replaced by the fetched content (path relative to kernel root)"
+        type: string
+        default: ""
       extra_config_lines:
         description: "optional, comma separated CONFIG_ lines appended to the resolved defconfig (last assignment wins)"
         type: string
@@ -154,6 +158,20 @@ jobs:
             echo "- version: $(sed -n '1,3p' Makefile | tr '\n' ' ')"
             echo "- tree size: $(du -sh . | cut -f1)"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Overwrite files from URL
+        if: inputs.overwrite_files != ''
+        run: |
+          set -euo pipefail
+          IFS=',' read -ra pairs <<< "${{ inputs.overwrite_files }}"
+          for p in "${pairs[@]}"; do
+            path="${p%%=*}"
+            url="${p#*=}"
+            echo "--- $path <= $url"
+            mkdir -p "$(dirname "$KSRC/$path")"
+            curl -fsSL --retry 3 --retry-delay 5 "$url" -o "$KSRC/$path"
+            wc -c "$KSRC/$path"
+          done
 
       - name: Inspect board DTS support
         run: |
