@@ -317,9 +317,12 @@ jobs:
             for f in ${frags//,/ }; do
               f="${f//[[:space:]]/}"
               [ -z "$f" ] && continue
+              # accept both "sony/maple.config" and the full
+              # "arch/arm64/configs/sony/maple.config" spelling
+              f="${f#arch/arm64/configs/}"
               if [ ! -f "arch/arm64/configs/$f" ]; then
-                echo "::warning::fragment arch/arm64/configs/$f not found"
-                continue
+                echo "::error::fragment arch/arm64/configs/$f not found (input was ${{ inputs.defconfig_fragments }})"
+                exit 1
               fi
               echo "== merge fragment $f"
               if [ -x scripts/kconfig/merge_config.sh ]; then
