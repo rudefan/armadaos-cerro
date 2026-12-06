@@ -39,6 +39,10 @@ on:
         description: "optional, comma separated patch URLs applied with git apply -p1"
         type: string
         default: ""
+      defconfig_fragments:
+        description: "optional, comma separated fragment paths relative to arch/arm64/configs (e.g. sony/yoshino.config,sony/maple.config), merged in order after the base defconfig"
+        type: string
+        default: ""
       dry_run:
         description: "true = clone + list board dts + resolve defconfig only (no compile)"
         type: choice
@@ -301,6 +305,18 @@ jobs:
             make -j"$(nproc)" ARCH=arm64 O="$OUT" defconfig
           fi
           export KCONFIG_CONFIG="$OUT/.config"
+          frags="${{ inputs.defconfig_fragments }}"
+          if [ -n "$frags" ]; then
+            for f in ${frags//,/ }; do
+              if [ -f "arch/arm64/configs/$f" ]; then
+                echo "== merge fragment $f"
+                scripts/kconfig/merge_config.sh -m -O "$OUT" "$KCONFIG_CONFIG" "arch/arm64/configs/$f" \
+                  || echo "::warning::merge_config failed for $f"
+              else
+                echo "::warning::fragment arch/arm64/configs/$f not found"
+              fi
+            done
+          fi
           # Pieces adb/Android userspace needs on yoshino.  Enable-only: if a
           # dependency is missing olddefconfig will drop the option and the
           # report below shows it instead of failing the build.
