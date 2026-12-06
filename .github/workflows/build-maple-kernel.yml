@@ -1,0 +1,404 @@
+name: build-maple-kernel
+
+# Cross-compiles an msm8998 kernel for the Sony Xperia XZ Premium (maple_dsds,
+# yoshino platform) on a stock ubuntu-24.04 runner: no local Linux box needed.
+#
+# Produces Image + the msm8998-sony-xperia-maple*.dtb files + .config, ready to
+# be packed into boot.img with mkboot.py.  When packing, kernel_size MUST grow
+# by the size of every appended DTB -- sony's LK finds the device tree by
+# looking at the FDTs that follow the kernel inside the blob the header
+# describes, and without them it drops straight back to fastboot.
+#
+# dry_run=true does the cheap half only (clone + list dts + resolve defconfig)
+# so a kernel_repo/kernel_ref choice can be validated in about a minute before
+# spending 40+ minutes on a 4.4 tree that a 2024 toolchain will refuse anyway.
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_repo:
+        description: "kernel git URL, or owner/repo shorthand"
+        type: string
+        default: "https://github.com/LineageOS/android_kernel_sony_msm8998"
+      kernel_ref:
+        description: "branch, tag or commit"
+        type: string
+        default: "lineage-22.1"
+      defconfig:
+        description: "defconfig path/name; empty = auto-pick maple > yoshino > lilac > msm8998 > first in tree"
+        type: string
+        default: "vendor/lilac_defconfig"
+      extra_patch_url:
+        description: "optional, comma separated patch URLs applied with git apply -p1"
+        type: string
+        default: ""
+      dry_run:
+        description: "true = clone + list board dts + resolve defconfig only (no compile)"
+        type: choice
+        options:
+          - "false"
+          - "true"
+        default: "false"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-maple-kernel-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  KSRC: ${{ github.workspace }}/kernel
+  OUT: ${{ github.workspace }}/out
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout helper repo
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && break
+            echo "apt update retry $i"; sleep 10
+          done
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y --no-install-recommends \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu build-essential \
+            bc bison flex libssl-dev libelf-dev python3 device-tree-compiler \
+            xz-utils cpio rsync git curl ca-certificates
+          aarch64-linux-gnu-gcc --version | head -1
+          python3 --version
+          dtc --version
+          nproc
+          free -h | head -2
+          df -h "$GITHUB_WORKSPACE" | tail -1
+
+      - name: Clone kernel
+        id: clone
+        run: |
+          set -euo pipefail
+          url="${{ inputs.kernel_repo }}"
+          case "$url" in
+            *://*|git@*|ssh*) ;;
+            *) url="https://github.com/$url" ;;
+          esac
+          ref="${{ inputs.kernel_ref }}"
+          echo "source: $url @ $ref" | tee clone.log
+          ok=0
+          for attempt in 1 2 3; do
+            rm -rf "$KSRC"
+            if git clone --depth 1 --branch "$ref" "$url" "$KSRC" >>clone.log 2>&1; then
+              ok=1
+              echo "cloned on attempt $attempt"
+              break
+            fi
+            echo "::warning::shallow clone attempt $attempt failed"
+            tail -5 clone.log
+            sleep $((attempt * 15))
+          done
+          if [ "$ok" != 1 ]; then
+            echo "::warning::shallow branch clone failed; retrying with an explicit single-ref fetch"
+            rm -rf "$KSRC"; mkdir -p "$KSRC"
+            git -C "$KSRC" init -q
+            git -C "$KSRC" remote add origin "$url"
+            git -C "$KSRC" fetch --depth 1 origin "$ref"
+            git -C "$KSRC" checkout -q FETCH_HEAD
+          fi
+          cd "$KSRC"
+          echo "HEAD      $(git rev-parse HEAD)"
+          echo "described $(git log -1 --pretty='%h %s (%ci)')"
+          echo "tree size $(du -sh . | cut -f1)"
+          {
+            echo "### kernel"
+            echo ""
+            echo "- repo: $url"
+            echo "- ref:  $ref"
+            echo "- HEAD: \`$(git rev-parse HEAD)\`"
+            echo "- commit: $(git log -1 --pretty='%s (%ci)')"
+            echo "- tree size: $(du -sh . | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Inspect board DTS support
+        run: |
+          set -euo pipefail
+          cd "$KSRC"
+          {
+            echo "### arch/arm64/boot/dts/qcom (maple / yoshino / msm8998 / lilac)"
+            echo ""
+            echo '```'
+            if [ -d arch/arm64/boot/dts/qcom ]; then
+              ls arch/arm64/boot/dts/qcom | grep -Ei 'maple|yoshino|msm8998|lilac' || echo "(no matching file)"
+            else
+              echo "(arch/arm64/boot/dts/qcom does not exist)"
+            fi
+            echo '```'
+            echo ""
+            echo "### every maple / yoshino path in the tree (max 40)"
+            echo ""
+            echo '```'
+            find arch \( -iname '*maple*' -o -iname '*yoshino*' \) 2>/dev/null | sort | head -40 || true
+            echo '```'
+            echo ""
+            echo "### dts/qcom file count: $(ls arch/arm64/boot/dts/qcom 2>/dev/null | wc -l)"
+          } | tee dts-report.txt
+          maple=$(find arch \( -iname '*maple*' -o -iname '*yoshino*' \) 2>/dev/null | wc -l)
+          echo "maple/yoshino paths found: $maple"
+          if [ "$maple" = 0 ]; then
+            echo "::warning::no maple/yoshino dts in this tree -- this kernel cannot drive the XZP panel or UFS"
+          fi
+          {
+            echo ""
+            echo "- maple/yoshino paths: $maple"
+            echo ""
+            echo '```'
+            sed -n '1,40p' dts-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Resolve defconfig
+        id: cfg
+        run: |
+          set -euo pipefail
+          cd "$KSRC"
+          want="${{ inputs.defconfig }}"
+          found=""
+          if [ -n "$want" ]; then
+            for cand in "$want" "arch/arm64/configs/$want" "arch/arm64/configs/vendor/$want"; do
+              if [ -f "$cand" ]; then found="$cand"; break; fi
+            done
+            if [ -z "$found" ]; then
+              echo "::warning::defconfig '$want' not present in this tree, auto-picking instead"
+            fi
+          fi
+          if [ -z "$found" ]; then
+            for tag in maple yoshino lilac msm8998; do
+              found=$(find arch/arm64/configs -type f -iname "*${tag}*defconfig*" 2>/dev/null | sort | head -1)
+              if [ -n "$found" ]; then
+                echo "auto-picked '$found' (matched '$tag')"
+                break
+              fi
+            done
+          fi
+          if [ -z "$found" ]; then
+            found=$(find arch/arm64/configs -type f -iname '*defconfig*' 2>/dev/null | sort | head -1)
+            if [ -n "$found" ]; then
+              echo "::warning::no board defconfig matched, falling back to the first one in the tree"
+            fi
+          fi
+          if [ -z "$found" ]; then
+            echo "::error::no defconfig found under arch/arm64/configs"
+            find arch/arm64 -maxdepth 3 -type d | head -30
+            exit 1
+          fi
+          echo "defconfig=$found" >> "$GITHUB_OUTPUT"
+          echo "--- candidates under arch/arm64/configs ---"
+          find arch/arm64/configs -type f -iname '*defconfig*' 2>/dev/null | sort | head -40 || true
+          echo "--- chosen: $found ---"
+          ls -l "$found"
+          {
+            echo ""
+            echo "### defconfig"
+            echo ""
+            echo "- chosen: \`$found\` ($(wc -l < "$found") lines, $(stat -c%s "$found") bytes)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Dry run summary
+        if: inputs.dry_run == 'true'
+        run: |
+          set -euo pipefail
+          {
+            echo "## dry run: no compile performed"
+            echo ""
+            echo "- kernel: \`$(git -C "$KSRC" rev-parse HEAD)\`"
+            echo "- defconfig: \`${{ steps.cfg.outputs.defconfig }}\`"
+            echo "- maple/yoshino paths: $(find "$KSRC/arch" \( -iname '*maple*' -o -iname '*yoshino*' \) | wc -l)"
+            echo ""
+            cat dts-report.txt
+          } | tee dry-run-report.txt
+          {
+            echo ""
+            echo "### dry run"
+            echo ""
+            echo "clone + dts listing + defconfig resolution succeeded; compile was skipped."
+            echo ""
+            echo "- defconfig: \`${{ steps.cfg.outputs.defconfig }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply extra patches
+        if: inputs.dry_run == 'false' && inputs.extra_patch_url != ''
+        run: |
+          set -euo pipefail
+          cd "$KSRC"
+          i=0
+          IFS=',' read -ra urls <<< "${{ inputs.extra_patch_url }}"
+          for u in "${urls[@]}"; do
+            u="${u//[[:space:]]/}"
+            [ -z "$u" ] && continue
+            i=$((i + 1))
+            f="/tmp/extra-$i.patch"
+            echo "--- fetching $u"
+            curl -fsSL --retry 3 --retry-delay 5 -o "$f" "$u"
+            echo "size: $(stat -c%s "$f") bytes"
+            sed -n '1,6p' "$f"
+            if git apply -p1 --check "$f" 2>/dev/null; then
+              git apply -p1 "$f"
+              echo "applied with git apply: $u"
+            elif patch -p1 --dry-run < "$f" >/dev/null 2>&1; then
+              patch -p1 < "$f"
+              echo "applied with patch: $u"
+            else
+              echo "::error::$u does not apply to this tree"
+              git apply -p1 --verbose "$f" || true
+              exit 1
+            fi
+          done
+          git diff --stat | tail -20
+
+      - name: Configure kernel
+        if: inputs.dry_run == 'false'
+        run: |
+          set -euo pipefail
+          cd "$KSRC"
+          mkdir -p "$OUT"
+          def="${{ steps.cfg.outputs.defconfig }}"
+          if [ -n "$def" ]; then
+            echo "== make $def"
+            make -j"$(nproc)" ARCH=arm64 O="$OUT" "$def"
+          else
+            echo "== make defconfig"
+            make -j"$(nproc)" ARCH=arm64 O="$OUT" defconfig
+          fi
+          export KCONFIG_CONFIG="$OUT/.config"
+          # Pieces adb/Android userspace needs on yoshino.  Enable-only: if a
+          # dependency is missing olddefconfig will drop the option and the
+          # report below shows it instead of failing the build.
+          opts="CONFIG_ARCH_QCOM CONFIG_USB_GADGET CONFIG_USB_CONFIGFS \
+                CONFIG_USB_CONFIGFS_F_FS CONFIG_FUNCTIONFS CONFIG_USB_DWC3 \
+                CONFIG_USB_DWC3_QCOM CONFIG_USB_PHY CONFIG_ANDROID \
+                CONFIG_ANDROID_BINDER_IPC CONFIG_ASHMEM CONFIG_BLK_DEV_INITRD \
+                CONFIG_DEVTMPFS CONFIG_TMPFS CONFIG_EXT4_FS CONFIG_PROC_FS \
+                CONFIG_SYSFS CONFIG_SERIAL_MSM_GENI_CONSOLE CONFIG_DEBUG_INFO"
+          for opt in $opts; do
+            scripts/config --file "$KCONFIG_CONFIG" -e "$opt" || echo "scripts/config: $opt not available"
+          done
+          make -j"$(nproc)" ARCH=arm64 O="$OUT" olddefconfig
+          : > required-config.txt
+          for opt in $opts; do
+            line=$(grep -m1 -E "^${opt}=|^# ${opt} is not set" "$KCONFIG_CONFIG" || true)
+            echo "${line:-MISSING $opt}" | tee -a required-config.txt
+          done
+          echo "--- .config: $(grep -c '^CONFIG_' "$KCONFIG_CONFIG") CONFIG_ lines ---"
+          {
+            echo ""
+            echo "### .config"
+            echo ""
+            echo '```'
+            cat required-config.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if grep -q 'MISSING CONFIG_USB_CONFIGFS\|# CONFIG_USB_CONFIGFS is not set' required-config.txt; then
+            echo "::warning::CONFIG_USB_CONFIGFS is off -- adb will not work with this build"
+          fi
+
+      - name: Build Image and dtbs
+        if: inputs.dry_run == 'false'
+        run: |
+          set -euo pipefail
+          cd "$KSRC"
+          make -j"$(nproc)" ARCH=arm64 O="$OUT" CROSS_COMPILE=aarch64-linux-gnu- \
+            Image dtbs 2>&1 | tee build.log
+          echo "--- produced ---"
+          ls -l "$OUT"/arch/arm64/boot/Image* 2>/dev/null || echo "(no Image)"
+          ls -l "$OUT"/arch/arm64/boot/dts/qcom/ 2>/dev/null | head -20 || true
+
+      - name: Collect artifacts
+        if: success() && inputs.dry_run == 'false'
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp -v "$OUT"/arch/arm64/boot/Image* dist/ 2>/dev/null || true
+          cp -v "$OUT"/arch/arm64/boot/dts/qcom/msm8998-sony-xperia-maple*.dtb dist/ 2>/dev/null || true
+          find "$OUT/arch/arm64/boot/dts" -iname '*maple*.dtb' -exec cp -v {} dist/ \; 2>/dev/null || true
+          cp -v "$OUT/.config" dist/kernel.config || true
+          cp -v build.log dist/build.log || true
+          {
+            echo ""
+            echo "### artifacts"
+            echo ""
+            echo '```'
+            ls -l dist | tail -n +2
+            echo '```'
+            echo ""
+            echo "Pack with mkboot.py and pass every DTB via --dtb so that"
+            echo "kernel_size includes them (Sony LK requirement)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -l dist
+
+      - name: Save last 200 lines of the build log
+        if: failure()
+        run: |
+          set -euo pipefail
+          cd "$KSRC" 2>/dev/null || cd "$GITHUB_WORKSPACE"
+          {
+            echo "## build-maple-kernel failure (run ${{ github.run_number }})"
+            echo ""
+            echo "- kernel_repo: ${{ inputs.kernel_repo }}"
+            echo "- kernel_ref:  ${{ inputs.kernel_ref }}"
+            echo "- defconfig:   ${{ steps.cfg.outputs.defconfig }}"
+            echo ""
+            echo "### Image / dtb output"
+            echo '```'
+            ls -l "$OUT/arch/arm64/boot/" 2>/dev/null || echo "(no $OUT/arch/arm64/boot)"
+            ls -l "$OUT/arch/arm64/boot/dts/qcom/" 2>/dev/null | tail -15 || echo "(no dts output)"
+            echo '```'
+            echo ""
+            echo "### last 200 lines of build.log"
+            echo '```text'
+            tail -n 200 build.log 2>/dev/null || echo "(no build.log -- the failure happened before the build step)"
+            echo '```'
+            echo ""
+            echo "### first errors"
+            echo '```text'
+            grep -nE 'error:|\*\*\* |undefined reference|No rule to make|not found' build.log 2>/dev/null | head -60 || echo "(no matching lines)"
+            echo '```'
+          } > "$GITHUB_WORKSPACE/build-fail.log"
+          cat "$GITHUB_WORKSPACE/build-fail.log"
+          {
+            echo ""
+            echo "### failure"
+            echo ""
+            echo "last 200 log lines are in the \`build-fail.log\` artifact."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build artifacts
+        if: success() && inputs.dry_run == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: maple-kernel-${{ github.run_number }}
+          path: dist/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload failure log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maple-build-fail-${{ github.run_number }}
+          path: build-fail.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload dry run report
+        if: always() && inputs.dry_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: maple-dry-run-${{ github.run_number }}
+          path: |
+            dry-run-report.txt
+            dts-report.txt
+          if-no-files-found: warn
+          retention-days: 7
