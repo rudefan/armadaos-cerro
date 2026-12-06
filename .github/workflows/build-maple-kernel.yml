@@ -251,9 +251,11 @@ jobs:
             echo "- kernel: \`$(git -C "$KSRC" rev-parse HEAD)\`"
             echo "- defconfig: \`${{ steps.cfg.outputs.defconfig }}\`"
             echo "- maple/yoshino paths: $(find "$KSRC/arch" \( -iname '*maple*' -o -iname '*yoshino*' \) | wc -l)"
+            echo "- dts/qcom (arm64) real path: \`$(cd "$KSRC" && readlink -f arch/arm64/boot/dts/qcom)\`"
             echo ""
-            cat dts-report.txt 2>/dev/null || echo "(dts-report.txt not found)"
+            cat "$KSRC/dts-report.txt" 2>/dev/null || echo "(dts-report.txt not found)"
           } | tee dry-run-report.txt
+          cp "$KSRC/dts-report.txt" dts-report.txt 2>/dev/null || true
           {
             echo ""
             echo "### dry run"
