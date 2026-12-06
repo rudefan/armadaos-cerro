@@ -12,22 +12,29 @@ name: build-maple-kernel
 # dry_run=true does the cheap half only (clone + list dts + resolve defconfig)
 # so a kernel_repo/kernel_ref choice can be validated in about a minute before
 # spending 40+ minutes on a 4.4 tree that a 2024 toolchain will refuse anyway.
+#
+# Repository reality check (2026-12): LineageOS/android_kernel_sony_msm8998 is
+# gone (404, verified) and whatawurst's last branch is lineage-21, Linux
+# 4.4.302 with CONFIG_LOCALVERSION="-whatawurst" -- i.e. exactly the kernel the
+# device already boots.  On this tree the yoshino dts live in
+# arch/arm/boot/dts/qcom/ (arch/arm64/boot/dts/qcom has no msm8998 entries) and
+# the board config is arch/arm64/configs/lineage-msm8998-yoshino-maple_dsds_defconfig.
 
 on:
   workflow_dispatch:
     inputs:
       kernel_repo:
-        description: "kernel git URL, or owner/repo shorthand"
+        description: "kernel git URL or owner/repo. NOTE: LineageOS/android_kernel_sony_msm8998 no longer exists (404); whatawurst is the yoshino 4.4.302 tree the XZP actually runs."
         type: string
-        default: "https://github.com/LineageOS/android_kernel_sony_msm8998"
+        default: "https://github.com/whatawurst/android_kernel_sony_msm8998"
       kernel_ref:
-        description: "branch, tag or commit"
+        description: "branch, tag or commit (whatawurst has no lineage-22.1; lineage-21 is its last 4.4.302 branch)"
         type: string
-        default: "lineage-22.1"
+        default: "lineage-21"
       defconfig:
-        description: "defconfig path/name; empty = auto-pick maple > yoshino > lilac > msm8998 > first in tree"
+        description: "defconfig path or name; empty = auto-pick maple_dsds > maple > yoshino > lilac > msm8998 > first"
         type: string
-        default: "vendor/lilac_defconfig"
+        default: "lineage-msm8998-yoshino-maple_dsds_defconfig"
       extra_patch_url:
         description: "optional, comma separated patch URLs applied with git apply -p1"
         type: string
@@ -87,7 +94,21 @@ jobs:
             *) url="https://github.com/$url" ;;
           esac
           ref="${{ inputs.kernel_ref }}"
+          export GIT_TERMINAL_PROMPT=0
           echo "source: $url @ $ref" | tee clone.log
+          # Fail fast and readably: git's own "could not read Username" after
+          # three retries says nothing about a deleted/private repository.
+          case "$url" in
+            https://github.com/*)
+              probe="${url%.git}"
+              code=$(curl -sS -o /dev/null -w '%{http_code}' -L "$probe" || echo 000)
+              echo "github probe: HTTP $code for $probe"
+              if [ "$code" = "404" ]; then
+                echo "::error::$probe returned 404 -- repository does not exist (or is private). LineageOS/android_kernel_sony_msm8998 was removed; the yoshino 4.4.302 tree is whatawurst/android_kernel_sony_msm8998."
+                exit 1
+              fi
+              ;;
+          esac
           ok=0
           for attempt in 1 2 3; do
             rm -rf "$KSRC"
@@ -119,6 +140,7 @@ jobs:
             echo "- ref:  $ref"
             echo "- HEAD: \`$(git rev-parse HEAD)\`"
             echo "- commit: $(git log -1 --pretty='%s (%ci)')"
+            echo "- version: $(sed -n '1,3p' Makefile | tr '\n' ' ')"
             echo "- tree size: $(du -sh . | cut -f1)"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -127,23 +149,25 @@ jobs:
           set -euo pipefail
           cd "$KSRC"
           {
-            echo "### arch/arm64/boot/dts/qcom (maple / yoshino / msm8998 / lilac)"
-            echo ""
-            echo '```'
-            if [ -d arch/arm64/boot/dts/qcom ]; then
-              ls arch/arm64/boot/dts/qcom | grep -Ei 'maple|yoshino|msm8998|lilac' || echo "(no matching file)"
-            else
-              echo "(arch/arm64/boot/dts/qcom does not exist)"
-            fi
-            echo '```'
-            echo ""
+            for d in arch/arm64/boot/dts/qcom arch/arm/boot/dts/qcom; do
+              echo "### $d (maple / yoshino / msm8998 / lilac)"
+              echo ""
+              echo '```'
+              if [ -d "$d" ]; then
+                ls "$d" | grep -Ei 'maple|yoshino|msm8998|lilac' || echo "(no matching file)"
+              else
+                echo "(directory does not exist)"
+              fi
+              echo '```'
+              echo ""
+            done
             echo "### every maple / yoshino path in the tree (max 40)"
             echo ""
             echo '```'
             find arch \( -iname '*maple*' -o -iname '*yoshino*' \) 2>/dev/null | sort | head -40 || true
             echo '```'
             echo ""
-            echo "### dts/qcom file count: $(ls arch/arm64/boot/dts/qcom 2>/dev/null | wc -l)"
+            echo "### dts/qcom file count: $(ls arch/arm64/boot/dts/qcom 2>/dev/null | wc -l) (arm64) / $(ls arch/arm/boot/dts/qcom 2>/dev/null | wc -l) (arm)"
           } | tee dts-report.txt
           maple=$(find arch \( -iname '*maple*' -o -iname '*yoshino*' \) 2>/dev/null | wc -l)
           echo "maple/yoshino paths found: $maple"
@@ -175,7 +199,7 @@ jobs:
             fi
           fi
           if [ -z "$found" ]; then
-            for tag in maple yoshino lilac msm8998; do
+            for tag in maple_dsds maple yoshino lilac msm8998; do
               found=$(find arch/arm64/configs -type f -iname "*${tag}*defconfig*" 2>/dev/null | sort | head -1)
               if [ -n "$found" ]; then
                 echo "auto-picked '$found' (matched '$tag')"
@@ -194,16 +218,20 @@ jobs:
             find arch/arm64 -maxdepth 3 -type d | head -30
             exit 1
           fi
+          target="${found#arch/arm64/configs/}"
           echo "defconfig=$found" >> "$GITHUB_OUTPUT"
+          echo "defconfig_target=$target" >> "$GITHUB_OUTPUT"
           echo "--- candidates under arch/arm64/configs ---"
           find arch/arm64/configs -type f -iname '*defconfig*' 2>/dev/null | sort | head -40 || true
-          echo "--- chosen: $found ---"
+          echo "--- chosen: $found (make target: $target) ---"
           ls -l "$found"
           {
             echo ""
             echo "### defconfig"
             echo ""
             echo "- chosen: \`$found\` ($(wc -l < "$found") lines, $(stat -c%s "$found") bytes)"
+            echo "- make target: \`$target\`"
+            echo "- CONFIG_LOCALVERSION: $(grep -m1 '^CONFIG_LOCALVERSION=' "$found" || echo '(unset)')"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Dry run summary
@@ -264,7 +292,7 @@ jobs:
           set -euo pipefail
           cd "$KSRC"
           mkdir -p "$OUT"
-          def="${{ steps.cfg.outputs.defconfig }}"
+          def="${{ steps.cfg.outputs.defconfig_target }}"
           if [ -n "$def" ]; then
             echo "== make $def"
             make -j"$(nproc)" ARCH=arm64 O="$OUT" "$def"
@@ -313,7 +341,8 @@ jobs:
             Image dtbs 2>&1 | tee build.log
           echo "--- produced ---"
           ls -l "$OUT"/arch/arm64/boot/Image* 2>/dev/null || echo "(no Image)"
-          ls -l "$OUT"/arch/arm64/boot/dts/qcom/ 2>/dev/null | head -20 || true
+          ls -l "$OUT"/arch/arm64/boot/dts/qcom/*.dtb 2>/dev/null | head -20 || true
+          ls -l "$OUT"/arch/arm/boot/dts/qcom/*maple*.dtb 2>/dev/null | head -20 || true
 
       - name: Collect artifacts
         if: success() && inputs.dry_run == 'false'
@@ -321,10 +350,11 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cp -v "$OUT"/arch/arm64/boot/Image* dist/ 2>/dev/null || true
+          find "$OUT/arch" -iname '*maple*.dtb' -exec cp -v {} dist/ \; 2>/dev/null || true
           cp -v "$OUT"/arch/arm64/boot/dts/qcom/msm8998-sony-xperia-maple*.dtb dist/ 2>/dev/null || true
-          find "$OUT/arch/arm64/boot/dts" -iname '*maple*.dtb' -exec cp -v {} dist/ \; 2>/dev/null || true
           cp -v "$OUT/.config" dist/kernel.config || true
           cp -v build.log dist/build.log || true
+          ( cd dist && sha256sum * > SHA256SUMS.txt 2>/dev/null || true )
           {
             echo ""
             echo "### artifacts"
@@ -353,7 +383,8 @@ jobs:
             echo "### Image / dtb output"
             echo '```'
             ls -l "$OUT/arch/arm64/boot/" 2>/dev/null || echo "(no $OUT/arch/arm64/boot)"
-            ls -l "$OUT/arch/arm64/boot/dts/qcom/" 2>/dev/null | tail -15 || echo "(no dts output)"
+            ls -l "$OUT/arch/arm64/boot/dts/qcom/" 2>/dev/null | tail -15 || echo "(no arm64 dts output)"
+            ls -l "$OUT/arch/arm/boot/dts/qcom/" 2>/dev/null | tail -15 || echo "(no arm dts output)"
             echo '```'
             echo ""
             echo "### last 200 lines of build.log"
