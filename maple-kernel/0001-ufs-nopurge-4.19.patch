@@ -1,0 +1,30 @@
+diff --git a/drivers/scsi/ufs/ufshcd.c b/drivers/scsi/ufs/ufshcd.c
+--- a/drivers/scsi/ufs/ufshcd.c
++++ b/drivers/scsi/ufs/ufshcd.c
+@@ -9286,8 +9286,26 @@ static int ufshcd_query_ioctl(struct ufs_hba *hba, u8 lun, void __user *buffer)
+ 			"%s: Failed copying buffer from user, err %d\n",
+ 			__func__, err);
+ 		goto out_release_mem;
+ 	}
+ 
++	/*
++	 * Sony msm8998/yoshino (Xperia XZ Premium "maple"): issuing a UFS purge
++	 * (fPurgeEnable) can erase the bootloader and permanently hard-brick the
++	 * phone (these devices have no EDL mode). Android userspace can only
++	 * reach purge through UFS_IOCTL_QUERY, so refuse it here.
++	 * Ported from Sony's UFS_DEVICE_QUIRK_NO_PURGE (4.4 kernel, Sony
++	 * 47.2.A.10.107): see commit ad3e91a5 "scsi: ufs: Add Sony
++	 * modifications for yoshino Samsung and Hynix support".
++	 */
++	if (ioctl_data->idn == QUERY_ATTR_IDN_PURGE_STATUS ||
++	    ioctl_data->idn == QUERY_FLAG_IDN_PURGE_ENABLE) {
++		dev_err(hba->dev,
++			"%s: purge query blocked (idn 0x%x), refusing to brick the device\n",
++			__func__, (unsigned int)ioctl_data->idn);
++		err = -EPERM;
++		goto out_release_mem;
++	}
++
+ 	/* verify legal parameters & send query */
+ 	switch (ioctl_data->opcode) {
+ 	case UPIU_QUERY_OPCODE_READ_DESC:
