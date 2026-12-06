@@ -44,6 +44,10 @@ on:
         description: "optional, comma separated fragment paths relative to arch/arm64/configs (e.g. sony/yoshino.config,sony/maple.config), merged in order after the base defconfig"
         type: string
         default: ""
+      extra_config_lines:
+        description: "optional, comma separated CONFIG_ lines appended to the resolved defconfig (last assignment wins)"
+        type: string
+        default: ""
       dry_run:
         description: "true = clone + list board dts + resolve defconfig only (no compile)"
         type: choice
@@ -240,6 +244,16 @@ jobs:
             echo "- make target: \`$target\`"
             echo "- CONFIG_LOCALVERSION: $(grep -m1 '^CONFIG_LOCALVERSION=' "$found" || echo '(unset)')"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Append extra config lines
+        if: inputs.extra_config_lines != ''
+        run: |
+          set -euo pipefail
+          f="$KSRC/${{ steps.cfg.outputs.defconfig }}"
+          printf '%s\n' "${{ inputs.extra_config_lines }}" | tr ',' '\n' >> "$f"
+          echo "--- tail of $f ---"
+          tail -n 14 "$f"
+          grep -cE '^CONFIG_(VT|VT_CONSOLE|FRAMEBUFFER_CONSOLE)=' "$f" || true
 
       - name: Dry run summary
         if: inputs.dry_run == 'true'
