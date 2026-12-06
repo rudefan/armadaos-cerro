@@ -252,9 +252,8 @@ jobs:
             echo "- defconfig: \`${{ steps.cfg.outputs.defconfig }}\`"
             echo "- maple/yoshino paths: $(find "$KSRC/arch" \( -iname '*maple*' -o -iname '*yoshino*' \) | wc -l)"
             echo ""
-            cat "$KSRC/dts-report.txt"
+            cat dts-report.txt 2>/dev/null || echo "(dts-report.txt not found)"
           } | tee dry-run-report.txt
-          cp -v "$KSRC/dts-report.txt" .
           {
             echo ""
             echo "### dry run"
