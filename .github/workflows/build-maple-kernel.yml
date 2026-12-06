@@ -308,6 +308,26 @@ jobs:
             make -j"$(nproc)" ARCH=arm64 O="$OUT" defconfig
           fi
           export KCONFIG_CONFIG="$OUT/.config"
+          # Optional LoS-style config fragments (e.g. sony/yoshino.config), merged
+          # in order on top of the base defconfig.
+          frags="${{ inputs.defconfig_fragments }}"
+          if [ -n "$frags" ]; then
+            for f in ${frags//,/ }; do
+              f="${f//[[:space:]]/}"
+              [ -z "$f" ] && continue
+              if [ ! -f "arch/arm64/configs/$f" ]; then
+                echo "::warning::fragment arch/arm64/configs/$f not found"
+                continue
+              fi
+              echo "== merge fragment $f"
+              if [ -x scripts/kconfig/merge_config.sh ]; then
+                scripts/kconfig/merge_config.sh -m -O "$OUT" "$KCONFIG_CONFIG" "arch/arm64/configs/$f" \
+                  || echo "::warning::merge_config failed for $f"
+              else
+                cat "arch/arm64/configs/$f" >> "$KCONFIG_CONFIG"
+              fi
+            done
+          fi
           # Pieces adb/Android userspace needs on yoshino.  Enable-only: if a
           # dependency is missing olddefconfig will drop the option and the
           # report below shows it instead of failing the build.
