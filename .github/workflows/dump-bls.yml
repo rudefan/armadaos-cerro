@@ -1,0 +1,39 @@
+name: dump-bls
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  dump:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Install podman
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman uidmap
+          podman --version
+
+      - name: Login to ghcr
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Pull image
+        run: |
+          sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin <<< "${{ secrets.GITHUB_TOKEN }}"
+          for i in 1 2 3; do sudo podman pull ghcr.io/rudefan/armadaos-cerro:testing && break; sleep 10; done
+
+      - name: Dump boot entries and ostree layout
+        run: |
+          set -x
+          sudo podman run --rm --pull=never ghcr.io/rudefan/armadaos-cerro:testing bash -lc '
+            echo "== /boot =="; ls -la /boot 2>/dev/null
+            echo "== loader dirs =="; ls -la /boot/loader* 2>/dev/null
+            echo "== entries =="; for f in /boot/loader*/entries/*; do echo "--- $f"; cat "$f"; done 2>/dev/null
+            echo "== ostree =="; ls -la /ostree 2>/dev/null; ls -la /ostree/deploy 2>/dev/null; ls -la /ostree/deploy/*/deploy 2>/dev/null
+            echo "== ostree admin =="; ostree admin status 2>&1 | head -20
+            echo "== cmdline kargs =="; cat /usr/lib/bootc/kargs.d/* 2>/dev/null
+          '
