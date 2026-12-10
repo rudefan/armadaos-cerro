@@ -66,18 +66,21 @@ jobs:
         run: |
           set -euo pipefail
           K="$GITHUB_WORKSPACE/work/aos/devices/lenovo-tb323fu/boot/kshim-success-source"
-          clone() { # url commit dest
-            git clone --quiet "$1" "$3"
-            git -C "$3" checkout --quiet "$2"
+          pin() { # url commit dest
+            git init --quiet "$3"
+            git -C "$3" remote add origin "$1"
+            git -C "$3" fetch --quiet --depth 1 origin "$2"
+            git -C "$3" checkout --quiet FETCH_HEAD
+            echo "$3 -> $(git -C "$3" rev-parse --short HEAD)"
           }
-          clone https://github.com/Project-Aloha/CrDK.git \
-                b6c3335136b7f6b28271917de11e8f11982975fc "$K/lib/CrDK"
-          clone https://github.com/picolibc/picolibc.git \
-                f7edb0869e64b9d687f46961adeef7154921fe92 "$K/lib/picolibc"
-          clone https://github.com/lvgl/lvgl.git \
-                7f07a129e8d77f4984fff8e623fd5be18ff42e74 "$K/third_party/lvgl"
-          clone https://github.com/sunflower2333/kShimC.git \
-                82ce6eaa10c36e64cfd3f16799172d854f9a955b "$K/lib/libfdt"
+          pin https://github.com/Project-Aloha/CrDK.git \
+              b6c3335136b7f6b28271917de11e8f11982975fc "$K/lib/CrDK"
+          pin https://github.com/picolibc/picolibc.git \
+              f7edb0869e64b9d687f46961adeef7154921fe92 "$K/lib/picolibc"
+          pin https://github.com/lvgl/lvgl.git \
+              7f07a129e8d77f4984fff8e623fd5be18ff42e74 "$K/third_party/lvgl"
+          pin https://github.com/sunflower2333/kShimC.git \
+              82ce6eaa10c36e64cfd3f16799172d854f9a955b "$K/lib/libfdt"
           ls "$K/lib" "$K/third_party"
 
       - name: Build kShimC runtime
