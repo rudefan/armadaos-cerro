@@ -22,6 +22,10 @@ on:
         description: Entry booted when the countdown expires (Image-00 Android / Image-01 Linux)
         required: false
         default: Image-01
+      bootargs:
+        description: Kernel command line written into /chosen/bootargs of linux.dtb (kShimC passes DT bootargs)
+        required: false
+        default: console=tty0 loglevel=7 clk_ignore_unused pd_ignore_unused regulator_ignore_unused
 
 permissions:
   contents: read
@@ -141,6 +145,9 @@ jobs:
           cp ../in/initramfs.img initrd.img
           cp ../kshim-build/kShimC.bin kShimC.bin
           fdtput -t u linux.dtb /chosen kshim,initrd-entry 3
+          fdtput -c linux.dtb /chosen || true
+          fdtput -t s linux.dtb /chosen bootargs "${{ inputs.bootargs }}"
+          fdtget -t s linux.dtb /chosen bootargs
           cat > build.cfg <<'CFG'
           [Pack]
           Shim=kShimC.bin
