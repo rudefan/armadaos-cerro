@@ -23,6 +23,10 @@ on:
         required: false
         default: Image-01
       bootargs:
+        description: Kernel command line written into the DTB /chosen/bootargs (empty = keep DTB value)
+        required: false
+        default: ""
+      bootargs:
         description: Kernel command line written into /chosen/bootargs of linux.dtb (kShimC passes DT bootargs)
         required: false
         default: console=tty0 loglevel=7 clk_ignore_unused pd_ignore_unused regulator_ignore_unused
@@ -145,6 +149,10 @@ jobs:
           cp ../in/initramfs.img initrd.img
           cp ../kshim-build/kShimC.bin kShimC.bin
           fdtput -t u linux.dtb /chosen kshim,initrd-entry 3
+          if [ -n "${{ inputs.bootargs }}" ]; then
+            fdtput -t s linux.dtb /chosen bootargs "${{ inputs.bootargs }}"
+          fi
+          fdtget linux.dtb /chosen bootargs || true
           fdtput -c linux.dtb /chosen || true
           fdtput -t s linux.dtb /chosen bootargs "${{ inputs.bootargs }}"
           fdtget -t s linux.dtb /chosen bootargs
