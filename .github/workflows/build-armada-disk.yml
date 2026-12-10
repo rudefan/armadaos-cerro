@@ -1,0 +1,97 @@
+name: build-armada-disk
+
+# Turn the bootc image ghcr.io/rudefan/armadaos-cerro:<tag> into a raw disk
+# image with bootc-image-builder, then extract just the root (btrfs) partition
+# so it can be written into the phone's `armadaos` GPT partition over EDL.
+#
+# Output artifact: armada-rootfs (rootfs.img.zst + rootfs.info.txt)
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: bootc image reference
+        required: false
+        default: ghcr.io/rudefan/armadaos-cerro:testing
+      rootfs:
+        description: filesystem for the root partition
+        required: false
+        default: btrfs
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  disk:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Pull bootc image
+        run: |
+          for i in 1 2 3; do
+            docker pull "${{ inputs.image }}" && break
+            echo "pull failed, retry $i"; sleep 15
+          done
+          docker images
+
+      - name: Build raw disk image with bootc-image-builder
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          sudo docker run --rm --privileged --pull=always \
+            -v "$PWD/output:/output" \
+            -v /var/lib/containers/storage:/var/lib/containers/storage \
+            quay.io/centos-bootc/bootc-image-builder:latest \
+            --type raw --rootfs "${{ inputs.rootfs }}" --target-arch arm64 \
+            "${{ inputs.image }}"
+          ls -lh output/image/
+          df -h /
+
+      - name: Extract root partition
+        run: |
+          set -euo pipefail
+          RAW=$(ls output/image/*.raw | head -1)
+          echo "raw=$RAW"
+          LOOP=$(sudo losetup -Pf --show "$RAW")
+          echo "loop=$LOOP"
+          lsblk "$LOOP"
+          # biggest partition = root
+          PART=$(lsblk -lnpo NAME,SIZE "$LOOP" | awk 'NR>1{print $2" "$1}' | sort -h | tail -1 | awk '{print $2}')
+          echo "root part=$PART"
+          sudo blkid "$PART" || true
+          sudo dd if="$PART" of=rootfs.img bs=16M status=progress conv=fsync
+          sudo losetup -d "$LOOP"
+          ls -lh rootfs.img
+          sudo blkid rootfs.img || true
+          { echo "source_image=${{ inputs.image }}"; echo "rootfs=${{ inputs.rootfs }}";
+            echo "raw_size=$(stat -c%s "$RAW")"; echo "rootfs_size=$(stat -c%s rootfs.img)";
+            echo "rootfs_uuid=$(sudo blkid -s UUID -o value "$PART" 2>/dev/null || echo unknown)";
+            echo "rootfs_partuuid=$(sudo blkid -s PARTUUID -o value "$PART" 2>/dev/null || echo unknown)"; } > rootfs.info.txt
+          cat rootfs.info.txt
+
+      - name: Compress
+        run: |
+          set -euo pipefail
+          zstd -T0 -3 --long=27 -o rootfs.img.zst rootfs.img
+          rm -f rootfs.img
+          ls -lh rootfs.img.zst
+          sha256sum rootfs.img.zst | tee rootfs.img.zst.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: armada-rootfs
+          path: |
+            rootfs.img.zst
+            rootfs.img.zst.sha256
+            rootfs.info.txt
+          if-no-files-found: error
+          compression-level: 0
