@@ -1,0 +1,187 @@
+name: build-kshim
+
+# Build kShimC (the ArmadaOS Freedom multi-boot shim) for the Nubia Z60 Ultra
+# bring-up, pack the armadaos kernel + DTB + initramfs into a boot v4 image
+# whose kernel is a kShimC manifest payload, and upload the result.
+#
+# Inputs come from the public release `cerro-assets-v1` of this repository:
+#   Image              raw arm64 armadaos kernel (armadaos 7.2.6 + cerro patches)
+#   sm8650-nubia-cerro.dtb
+#   initramfs.img
+#   boot_a-stock.img   unmodified stock boot_a (supplies the Android base image
+#                      and the v4 header)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kshim_config:
+        description: kShimC defconfig to build
+        required: false
+        default: configs/tb710fu_android_defconfig
+      default_entry:
+        description: Entry booted when the countdown expires (Image-00 Android / Image-01 Linux)
+        required: false
+        default: Image-01
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build git ca-certificates python3 python3-pip \
+            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            device-tree-compiler
+          python3 -m pip install --break-system-packages --quiet kconfiglib
+          command -v genconfig || python3 -c "import kconfiglib.genconfig" || true
+
+      - name: Fetch inputs
+        run: |
+          set -euo pipefail
+          mkdir -p work/in
+          base=https://github.com/rudefan/armadaos-cerro/releases/download/cerro-assets-v1
+          for f in Image sm8650-nubia-cerro.dtb initramfs.img boot_a-stock.img; do
+            curl -fsSL --retry 3 -o "work/in/$f" "$base/$f"
+          done
+          ls -l work/in
+
+      - name: Fetch armadaos sources (sparse)
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --filter=blob:none --sparse \
+            https://github.com/ArmadaOS-Freedom/armadaos-freedom.git work/aos
+          cd work/aos
+          git sparse-checkout set \
+            devices/lenovo-tb323fu/boot/kshim-success-source \
+            packages/kshim-tools
+
+      - name: Restore pinned kShimC dependencies
+        run: |
+          set -euo pipefail
+          K="$GITHUB_WORKSPACE/work/aos/devices/lenovo-tb323fu/boot/kshim-success-source"
+          clone() { # url commit dest
+            git clone --quiet "$1" "$3"
+            git -C "$3" checkout --quiet "$2"
+          }
+          clone https://github.com/Project-Aloha/CrDK.git \
+                b6c3335136b7f6b28271917de11e8f11982975fc "$K/lib/CrDK"
+          clone https://github.com/picolibc/picolibc.git \
+                f7edb0869e64b9d687f46961adeef7154921fe92 "$K/lib/picolibc"
+          clone https://github.com/lvgl/lvgl.git \
+                7f07a129e8d77f4984fff8e623fd5be18ff42e74 "$K/third_party/lvgl"
+          clone https://github.com/sunflower2333/kShimC.git \
+                82ce6eaa10c36e64cfd3f16799172d854f9a955b "$K/lib/libfdt"
+          ls "$K/lib" "$K/third_party"
+
+      - name: Build kShimC runtime
+        run: |
+          set -euo pipefail
+          K="$GITHUB_WORKSPACE/work/aos/devices/lenovo-tb323fu/boot/kshim-success-source"
+          cd "$K"
+          python3 tools/build_runtime.py \
+            --config "${{ inputs.kshim_config }}" \
+            --out "$GITHUB_WORKSPACE/work/kshim-build" \
+            --jobs 4
+          ls -l "$GITHUB_WORKSPACE/work/kshim-build"
+          cat "$GITHUB_WORKSPACE/work/kshim-build/validation.json"
+
+      - name: Build MultiBootKernelPatcher
+        run: |
+          set -euo pipefail
+          P="$GITHUB_WORKSPACE/work/aos/packages/kshim-tools/vendor/packer"
+          cmake -S "$P" -B work/packer-build \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHIMS=OFF
+          cmake --build work/packer-build --parallel 4
+          ls -l work/packer-build/MultiBootKernelPatcher
+
+      - name: Pack manifest payload and boot image
+        run: |
+          set -euo pipefail
+          mkdir -p work/pack
+          cd work/pack
+          python3 - "$GITHUB_WORKSPACE/work" <<'PY'
+          import struct, sys
+          w = sys.argv[1]
+          boot = open(f"{w}/in/boot_a-stock.img", "rb").read()
+          page = 4096
+          ksize = struct.unpack_from("<II", boot, 8)[0]
+          open(f"{w}/pack/Image.android", "wb").write(boot[page:page + ksize])
+          print("android base kernel", ksize)
+          PY
+          cp ../in/Image Image.linux
+          cp ../in/sm8650-nubia-cerro.dtb linux.dtb
+          cp ../in/initramfs.img initrd.img
+          cp ../kshim-build/kShimC.bin kShimC.bin
+          fdtput -t u linux.dtb /chosen kshim,initrd-entry 3
+          cat > build.cfg <<'CFG'
+          [Pack]
+          Shim=kShimC.bin
+          Output=PackedKernel
+          Default=${{ inputs.default_entry }}
+          Timeout=8000
+
+          [Image-00]
+          Name=Android
+          Path=Image.android
+          Type=Linux
+          BaseImage=true
+          Align=21
+
+          [Image-01]
+          Name=Linux
+          Path=Image.linux
+          Type=Linux
+          BaseImage=false
+          Align=21
+          DeviceTreeBlob=Image-02
+
+          [Image-02]
+          Name=Linux DTB
+          Path=linux.dtb
+          Type=DTB
+          BaseImage=false
+
+          [Image-03]
+          Name=Initramfs
+          Path=initrd.img
+          Type=Blob
+          BaseImage=false
+          Align=16
+
+          [Manifest]
+          Type=Manifest
+          CFG
+          "$GITHUB_WORKSPACE/work/packer-build/MultiBootKernelPatcher" build.cfg
+          ls -l PackedKernel
+          python3 - "$GITHUB_WORKSPACE/work" <<'PY'
+          import gzip, struct, sys
+          w = sys.argv[1]
+          boot = open(f"{w}/in/boot_a-stock.img", "rb").read()
+          packed = open(f"{w}/pack/PackedKernel", "rb").read()
+          assert packed[56:60] == b"ARM\x64", "packer output is not an arm64 Image"
+          payload = gzip.compress(packed, compresslevel=9, mtime=0)
+          page = 4096
+          hdr = bytearray(boot[:page])
+          struct.pack_into("<I", hdr, 8, len(payload))     # kernel_size
+          struct.pack_into("<I", hdr, 16, 0)               # ramdisk_size
+          body = bytes(hdr) + payload + b"\0" * (-len(payload) % page)
+          open(f"{w}/boot-kshim-cerro.img", "wb").write(body)
+          print("packed", len(packed), "payload", len(payload), "boot.img", len(body))
+          PY
+          ls -l "$GITHUB_WORKSPACE/work/boot-kshim-cerro.img"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot-kshim-cerro
+          path: |
+            work/boot-kshim-cerro.img
+            work/kshim-build/kShimC.bin
+            work/kshim-build/validation.json
+          if-no-files-found: error
