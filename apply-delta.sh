@@ -59,6 +59,8 @@ if ! grep -q 'DRM_PANEL_RAYDIUM_RM692H0' "$overrides"; then
 CONFIG_DRM_PANEL_RAYDIUM_RM692H0=y
 CONFIG_ATH12K=m
 CONFIG_INPUT_AW86927=m
+CONFIG_BTRFS_FS=y
+CONFIG_BTRFS_FS_POSIX_ACL=y
 EOF
 	echo "   + kernel config overrides"
 fi
