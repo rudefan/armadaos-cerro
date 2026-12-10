@@ -95,6 +95,14 @@ jobs:
           ls -l "$GITHUB_WORKSPACE/work/kshim-build"
           cat "$GITHUB_WORKSPACE/work/kshim-build/validation.json"
 
+      - name: Show kShimC build logs on failure
+        if: failure()
+        run: |
+          for f in configure build; do
+            echo "===== $f.log ====="
+            tail -200 "$GITHUB_WORKSPACE/work/kshim-build/$f.log" 2>/dev/null || echo "(missing)"
+          done
+
       - name: Build MultiBootKernelPatcher
         run: |
           set -euo pipefail
