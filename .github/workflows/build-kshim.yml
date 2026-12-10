@@ -69,19 +69,29 @@ jobs:
           pin() { # url commit dest
             git init --quiet "$3"
             git -C "$3" remote add origin "$1"
-            git -C "$3" fetch --quiet --depth 1 origin "$2"
-            git -C "$3" checkout --quiet FETCH_HEAD
-            echo "$3 -> $(git -C "$3" rev-parse --short HEAD)"
+            git -C "$3" fetch --quiet --depth=1 origin "$2"
+            git -C "$3" checkout --quiet --detach FETCH_HEAD
+            echo "$3 -> $(git -C "$3" rev-parse HEAD)"
           }
-          pin https://github.com/Project-Aloha/CrDK.git \
-              b6c3335136b7f6b28271917de11e8f11982975fc "$K/lib/CrDK"
-          pin https://github.com/picolibc/picolibc.git \
-              f7edb0869e64b9d687f46961adeef7154921fe92 "$K/lib/picolibc"
-          pin https://github.com/lvgl/lvgl.git \
-              7f07a129e8d77f4984fff8e623fd5be18ff42e74 "$K/third_party/lvgl"
-          pin https://github.com/sunflower2333/kShimC.git \
-              82ce6eaa10c36e64cfd3f16799172d854f9a955b "$K/lib/libfdt"
-          ls "$K/lib" "$K/third_party"
+          pin https://github.com/Project-Aloha/CrDK b6c3335136b7f6b28271917de11e8f11982975fc "$K/lib/CrDK"
+          pin https://github.com/picolibc/picolibc f7edb0869e64b9d687f46961adeef7154921fe92 "$K/lib/picolibc"
+          pin https://github.com/lvgl/lvgl 7f07a129e8d77f4984fff8e623fd5be18ff42e74 "$K/third_party/lvgl"
+
+          # libfdt: only lib/libfdt is taken from the kShimC pin (see DEPENDENCIES.md)
+          SRC="$K/build/dependency-sources/kShimC"
+          git init --quiet "$SRC"
+          git -C "$SRC" remote add origin https://github.com/sunflower2333/kShimC
+          git -C "$SRC" fetch --quiet --depth=1 origin 82ce6eaa10c36e64cfd3f16799172d854f9a955b
+          git -C "$SRC" checkout --quiet --detach FETCH_HEAD
+          git -C "$SRC" archive 82ce6eaa10c36e64cfd3f16799172d854f9a955b lib/libfdt | tar -x -C "$K"
+          sed -i '/^#include <stdint.h>$/a #include <stdlib.h>' "$K/lib/libfdt/include/libfdt_env.h"
+          ( cd "$K" && printf '%s  %s\n' \
+              132cb14b8f0b323e5701d4bfcb0ebba4b1f35726bfdfa6739f18ad638d20e582 \
+              lib/libfdt/include/libfdt_env.h | sha256sum -c - )
+
+          # ports/crdk/patches hashes are recorded over LF files
+          sed -i 's/\r$//' "$K/ports/crdk/patches/"*.patch
+          ls -l "$K/lib" "$K/third_party" "$K/lib/libfdt" | head -40
 
       - name: Build kShimC runtime
         run: |
