@@ -64,5 +64,16 @@ CONFIG_BTRFS_FS_POSIX_ACL=y
 EOF
 	echo "   + kernel config overrides"
 fi
+if ! grep -q 'USB_CONFIGFS_ACM' "$overrides"; then
+	cat >>"$overrides" <<'EOF'
+CONFIG_USB_CONFIGFS_ACM=y
+CONFIG_USB_CONFIGFS_SERIAL=y
+CONFIG_USB_CONFIGFS_RNDIS=y
+CONFIG_USB_CONFIGFS_F_FS=y
+CONFIG_USB_LIBCOMPOSITE=y
+EOF
+	echo "   + usb gadget overrides"
+fi
+
 
 echo "   done: $TREE"
