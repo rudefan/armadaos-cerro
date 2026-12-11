@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 # Install the Nubia Z60 Ultra (cerro) delta into an armadaos-freedom checkout.
 #
 #   ./apply-delta.sh /path/to/armadaos-freedom
@@ -80,9 +80,11 @@ CONFIG_USB_DWC3=y
 CONFIG_USB_DWC3_QCOM=y
 CONFIG_USB_DWC3_DUAL_ROLE=y
 CONFIG_USB_GADGET=y
-CONFIG_PHY_QCOM_SNPS_FEMTO_V2=y
+CONFIG_PHY_QCOM_USB_SNPS_FEMTO_V2=y
 CONFIG_PHY_QCOM_QMP_USB=y
 CONFIG_TYPEC=y
+CONFIG_EXTCON=y
+CONFIG_PHY_QCOM_EUSB2_REPEATER=y
 EOF
 	echo "   + dwc3/phy builtin overrides"
 fi
