@@ -53,13 +53,15 @@ done
 echo "   + $(ls "$HERE"/patches/*.patch | wc -l) kernel patches"
 
 series=packages/kernel/patches/series
-if ! grep -q '0800-drm-panel-raydium-rm692h0' "$series"; then
-	{
-		printf '\n# Nubia Z60 Ultra (cerro, SM8650)\n'
-		grep -v '^#' "$HERE/patches/series"
-	} >>"$series"
-	echo "   + series tail"
+if ! grep -q 'Nubia Z60 Ultra (cerro, SM8650)' "$series"; then
+	printf '\n# Nubia Z60 Ultra (cerro, SM8650)\n' >>"$series"
 fi
+while IFS= read -r line; do
+	[ -n "$line" ] || continue
+	case "$line" in \#*) continue ;; esac
+	grep -qxF "$line" "$series" || printf '%s\n' "$line" >>"$series"
+done <"$HERE/patches/series"
+echo "   = series synced"
 
 overrides=packages/kernel/config/armada-kernel.config.overrides
 if ! grep -q 'DRM_PANEL_RAYDIUM_RM692H0' "$overrides"; then
