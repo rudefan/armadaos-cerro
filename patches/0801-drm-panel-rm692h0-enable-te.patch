@@ -1,0 +1,11 @@
+--- a/drivers/gpu/drm/panel/panel-raydium-rm692h0.c
++++ b/drivers/gpu/drm/panel/panel-raydium-rm692h0.c
+@@ -716,6 +716,8 @@
+ 	mipi_dsi_msleep(&dsi_ctx, 120);
+ 	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
+ 	mipi_dsi_msleep(&dsi_ctx, 20);
++	/* CMD mode: enable TE so the DPU waits for a real vsync. */
++	mipi_dsi_dcs_set_tear_on_multi(&dsi_ctx, MIPI_DSI_DCS_TEAR_MODE_VBLANK);
+ 
+ 	/* s5bt: non-inverted DCS brightness was confirmed visible. */
+ 	mipi_dsi_dcs_set_display_brightness_large(dsi, 3515);
