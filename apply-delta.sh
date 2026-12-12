@@ -37,6 +37,16 @@ else
 	echo "   = device-env already patched"
 fi
 
+# Fallback: the upstream device-env dispatches on the DT model string. If the
+# 0001 patch did not apply (layout drift), insert the arm right after the
+# TB710FU case so the cerro profile actually loads.
+if ! grep -q 'nubia-cerro' system_files/usr/libexec/armada/device-env; then
+	sed -i '/TB710FU)") profile=lenovo-tb710fu/a\    "Nubia Z60 Ultra") profile=nubia-cerro ;;' \
+		system_files/usr/libexec/armada/device-env &&
+		grep -q 'nubia-cerro' system_files/usr/libexec/armada/device-env &&
+		echo "   + device-env profile dispatch (sed fallback)"
+fi
+
 for p in "$HERE"/patches/*.patch; do
 	install -m644 "$p" "packages/kernel/patches/$(basename "$p")"
 done
