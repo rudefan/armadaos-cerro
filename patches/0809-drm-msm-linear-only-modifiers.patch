@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DSH <dsh@local>
+Date: Fri, 12 Dec 2026 15:00:00 +0800
+Subject: [PATCH] drm/msm/dpu: advertise linear modifiers only (cerro bring-up)
+
+The Adreno 750 / DPU 10 combination on the Nubia Z60 Ultra hands the
+display controller UBWC-compressed scanout buffers (modifier
+0x0500000000000001) that come out as horizontal colour bands on the
+RM692H0 DSI CMD panel.  Linear buffers (modifier 0) render correctly,
+including the fbcon console and a pixman-based Weston session.
+
+Stop advertising DRM_FORMAT_MOD_QCOM_COMPRESSED so everything allocates
+linear scanout buffers until the UBWC encoder configuration is fixed.
+This costs memory bandwidth only.
+---
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_plane.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_plane.c
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_plane.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_plane.c
+@@ -88,10 +88,9 @@
+ 	const struct dpu_mdss_cfg *catalog;
+ };
+ 
+ static const uint64_t supported_format_modifiers[] = {
+-	DRM_FORMAT_MOD_QCOM_COMPRESSED,
+ 	DRM_FORMAT_MOD_LINEAR,
+ 	DRM_FORMAT_MOD_INVALID
+ };
+ 
+ #define to_dpu_plane(x) container_of(x, struct dpu_plane, base)
