@@ -1,19 +1,16 @@
-## build-kernel failure (run 71)
+## build-kernel failure (run 92)
 
 ```text
 204:  ✓ 0529-ASoC-qdsp6-q6apm-fail-the-graph-open-when-the-DSP-rejects-it.patch
-448:PASS a managed subdevice that explicitly enables events is rejected
-449:PASS a managed subdevice with custom event callbacks is rejected
-518:PASS post-release fault rejects an active PM get without a double disable
-1577:ERROR: CONFIG_PHY_QCOM_SNPS_FEMTO_V2=y did not survive Kconfig dependencies; actual: not set
-1578:ERROR: a requested CONFIG didn't survive Kconfig deps (see above); check the depends-on chain.
+450:PASS a managed subdevice that explicitly enables events is rejected
+451:PASS a managed subdevice with custom event callbacks is rejected
+520:PASS post-release fault rejects an active PM get without a double disable
+1588:ERROR: CONFIG_SCHED_CLASS_EXT=y did not survive Kconfig dependencies; actual: not set
+1589:ERROR: a requested CONFIG didn't survive Kconfig deps (see above); check the depends-on chain.
 ```
 
 ### log tail
 ```text
-Requested value: CONFIG_TRANSPARENT_HUGEPAGE_ALWAYS=y
-Actual value:    # CONFIG_TRANSPARENT_HUGEPAGE_ALWAYS is not set
-WARNING: CONFIG_NETWORK_SECMARK differs:
 Requested value: # CONFIG_NETWORK_SECMARK is not set
 Actual value:    CONFIG_NETWORK_SECMARK=y
 WARNING: CONFIG_NF_REJECT_IPV4 differs:
@@ -103,13 +100,16 @@ Actual value:    CONFIG_REED_SOLOMON=y
 WARNING: CONFIG_DYNAMIC_DEBUG_CORE differs:
 Requested value: # CONFIG_DYNAMIC_DEBUG_CORE is not set
 Actual value:    CONFIG_DYNAMIC_DEBUG_CORE=y
+WARNING: Value requested for CONFIG_SCHED_CLASS_EXT not in final .config
+Requested value: CONFIG_SCHED_CLASS_EXT=y
+Actual value:    
+WARNING: CONFIG_DEBUG_INFO_BTF differs:
+Requested value: CONFIG_DEBUG_INFO_BTF=y
+Actual value:    # CONFIG_DEBUG_INFO_BTF is not set
 WARNING: CONFIG_BTRFS_FS differs:
 Requested value: CONFIG_BTRFS_FS=m
 Actual value:    CONFIG_BTRFS_FS=y
-WARNING: Value requested for CONFIG_PHY_QCOM_SNPS_FEMTO_V2 not in final .config
-Requested value: CONFIG_PHY_QCOM_SNPS_FEMTO_V2=y
-Actual value:    
-ERROR: CONFIG_PHY_QCOM_SNPS_FEMTO_V2=y did not survive Kconfig dependencies; actual: not set
+ERROR: CONFIG_SCHED_CLASS_EXT=y did not survive Kconfig dependencies; actual: not set
 ERROR: a requested CONFIG didn't survive Kconfig deps (see above); check the depends-on chain.
 ```
 
