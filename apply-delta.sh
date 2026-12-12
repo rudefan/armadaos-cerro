@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # Install the Nubia Z60 Ultra (cerro) delta into an armadaos-freedom checkout.
 #
 #   ./apply-delta.sh /path/to/armadaos-freedom
@@ -87,6 +87,15 @@ CONFIG_EXTCON=y
 CONFIG_PHY_QCOM_EUSB2_REPEATER=y
 EOF
 	echo "   + dwc3/phy builtin overrides"
+fi
+if ! grep -q 'SPI_QCOM_GENI' "$overrides"; then
+	cat >>"$overrides" <<'EOF'
+CONFIG_QCOM_GENI_SE=y
+CONFIG_SPI_QCOM_GENI=y
+CONFIG_TOUCHSCREEN_GOODIX_BERLIN_CORE=y
+CONFIG_TOUCHSCREEN_GOODIX_BERLIN_SPI=y
+EOF
+	echo "   + geni spi / goodix berlin overrides"
 fi
 
 echo "   done: $TREE"
