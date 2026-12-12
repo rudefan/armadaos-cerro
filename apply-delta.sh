@@ -109,13 +109,24 @@ CONFIG_TOUCHSCREEN_GOODIX_BERLIN_SPI=y
 EOF
 	echo "   + geni spi / goodix berlin overrides"
 fi
-if ! grep -q 'DEBUG_INFO_BTF' "$overrides"; then
+if ! grep -q 'cerro: module BTF must be off' "$overrides"; then
 	cat >>"$overrides" <<'EOF'
+# cerro: module BTF must be off
 # Module BTF from this tree fails validation ("BPF: Invalid name") and makes
 # every modprobe fail with EINVAL, so no module ever loads.  Keep it off.
 CONFIG_DEBUG_INFO_BTF=n
+CONFIG_DEBUG_INFO_BTF_MODULES=n
 EOF
 	echo "   + disable module BTF"
+fi
+
+# build-kernel.sh merges overlays AFTER config/armada-kernel.config.overrides,
+# so anything armadaos sets (BTF=y, goodix=m, ...) wins over us.  Make our
+# fragment the last one: it is the only way to force =y / =n.
+kb=packages/kernel/scripts/build-kernel.sh
+if [ -f "$kb" ] && grep -q 'cat "${KCONFIG_OVERRIDES}" "${overlay_frags\[@\]}"' "$kb"; then
+	sed -i 's|cat "${KCONFIG_OVERRIDES}" "${overlay_frags\[@\]}"|cat "${overlay_frags[@]}" "${KCONFIG_OVERRIDES}"|' "$kb"
+	echo "   + config fragment order: ours last"
 fi
 
 echo "   done: $TREE"
