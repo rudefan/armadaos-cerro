@@ -887,11 +887,11 @@ index 000000000..912ab9eb2
 +	ctx->dsi = dsi;
 +	mipi_dsi_set_drvdata(dsi, ctx);
 +
-+	/* Video mode + DSC: avoids per-frame CMD TX-complete wait. */
++	/* CMD mode + DSC (vendor): no MIPI_DSI_MODE_VIDEO. */
 +	dsi->lanes = 4;
 +	dsi->format = MIPI_DSI_FMT_RGB888;
-+	dsi->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
-+			  MIPI_DSI_CLOCK_NON_CONTINUOUS;
++	dsi->mode_flags = MIPI_DSI_CLOCK_NON_CONTINUOUS |
++			  MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT;
 +
 +	ctx->dsc.dsc_version_major = 1;
 +	ctx->dsc.dsc_version_minor = 1;
