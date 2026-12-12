@@ -18,3 +18,4 @@
 #      addition on top of that API, not a line-number shift.
 #0806-input-aw86927-custom-waveform.patch
 #0808-media-camss-cphy.patch
+0809-drm-msm-linear-only-modifiers.patch
