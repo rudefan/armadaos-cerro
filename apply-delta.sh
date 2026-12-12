@@ -109,5 +109,13 @@ CONFIG_TOUCHSCREEN_GOODIX_BERLIN_SPI=y
 EOF
 	echo "   + geni spi / goodix berlin overrides"
 fi
+if ! grep -q 'DEBUG_INFO_BTF' "$overrides"; then
+	cat >>"$overrides" <<'EOF'
+# Module BTF from this tree fails validation ("BPF: Invalid name") and makes
+# every modprobe fail with EINVAL, so no module ever loads.  Keep it off.
+CONFIG_DEBUG_INFO_BTF=n
+EOF
+	echo "   + disable module BTF"
+fi
 
 echo "   done: $TREE"
