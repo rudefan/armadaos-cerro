@@ -204,11 +204,11 @@ index 000000000..912ab9eb2
 +}
 +
 +/*
-+ * DRM modes for KDE/KWin (Display settings 閳?refresh rate).
++ * DRM modes for KDE/KWin (Display settings �?refresh rate).
 + * 60/120 porches from vendor timing@0/@1; 90 = linear mid + BD=0x02.
 + */
 +static const struct drm_display_mode rm692h0_modes[] = {
-+	{ /* 120Hz 閳?preferred */
++	{ /* 120Hz �?preferred */
 +		.clock = (1116 + 26 + 8 + 76) * (2480 + 56 + 8 + 8) * 120 / 1000,
 +		.hdisplay = 1116,
 +		.hsync_start = 1116 + 26,
@@ -222,7 +222,7 @@ index 000000000..912ab9eb2
 +		.height_mm = 157,
 +		.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
 +	},
-+	{ /* 90Hz 閳?cerro mid porch between 60 and 120 */
++	{ /* 90Hz �?cerro mid porch between 60 and 120 */
 +		.clock = (1116 + 137 + 8 + 206) * (2480 + 56 + 8 + 8) * 90 / 1000,
 +		.hdisplay = 1116,
 +		.hsync_start = 1116 + 137,
@@ -290,7 +290,7 @@ index 000000000..912ab9eb2
 +	else
 +		bd = 0x05;
 +
-+	dev_err(&dsi->dev, "cerro: rm692h0 timing-switch %u閳?u Hz (BD=0x%02x)\n",
++	dev_err(&dsi->dev, "cerro: rm692h0 timing-switch %u�?u Hz (BD=0x%02x)\n",
 +		ctx->cur_vrefresh, hz, bd);
 +
 +	dsi->mode_flags |= MIPI_DSI_MODE_LPM;
@@ -394,7 +394,7 @@ index 000000000..912ab9eb2
 +	/*
 +	 * s5bl: s5bk + init code FE00 C2/36/35/53 + FE60 block.
 +	 * Skip poison B3 7F. Goal: grow toward emission while keeping 0x9c.
-+	 * s5ew: BD selects panel TE rate 閳?vendor 0x00=60, 0x05=120;
++	 * s5ew: BD selects panel TE rate �?vendor 0x00=60, 0x05=120;
 +	 * 90Hz uses 0x02 (cerro-interpolated; no vendor timing@90).
 +	 */
 +	if (hz <= 75)
@@ -426,7 +426,7 @@ index 000000000..912ab9eb2
 +					      ARRAY_SIZE(bd_cmd));
 +	}
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x15, 0xfe, 0xa1);
-+	/* SKIP: 0x15, 0xb3, 0x7f 閳?confirmed poison (s5ba 閳?0x00) */
++	/* SKIP: 0x15, 0xb3, 0x7f �?confirmed poison (s5ba �?0x00) */
 +
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x15, 0xfe, 0x00);
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x15, 0xfa, 0x01);
@@ -495,7 +495,7 @@ index 000000000..912ab9eb2
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x39, 0xc3, 0x87);
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x39, 0xc4, 0xff);
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x39, 0xc5, 0x7f);
-+	/* VESA 10bit / FE D2 閳?first chunk */
++	/* VESA 10bit / FE D2 �?first chunk */
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x15, 0xfe, 0x00);
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x15, 0xfa, 0x01);
 +	rm692h0_dcs_typed_write_seq_multi(dsi_ctx, 0x15, 0xfe, 0xd2);
@@ -887,11 +887,11 @@ index 000000000..912ab9eb2
 +	ctx->dsi = dsi;
 +	mipi_dsi_set_drvdata(dsi, ctx);
 +
-+	/* CMD mode + DSC (vendor): no MIPI_DSI_MODE_VIDEO. */
++	/* Video mode + DSC: avoids per-frame CMD TX-complete wait. */
 +	dsi->lanes = 4;
 +	dsi->format = MIPI_DSI_FMT_RGB888;
-+	dsi->mode_flags = MIPI_DSI_CLOCK_NON_CONTINUOUS |
-+			  MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT;
++	dsi->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
++			  MIPI_DSI_CLOCK_NON_CONTINUOUS;
 +
 +	ctx->dsc.dsc_version_major = 1;
 +	ctx->dsc.dsc_version_minor = 1;
